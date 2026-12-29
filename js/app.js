@@ -203,12 +203,14 @@ $('csv').addEventListener('click', () => {
 });
 
 /* ---------- Tarif ---------- */
+// Boleh turun baris setelah garis miring atau koma, bukan di tengah kata.
+const soft = (t) => t.replace(/[\/,]/g, '$&\u200b');
 function renderTariffs() {
   const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean);
   const hits = TARIFFS.filter((r) => { const t = `${r.from} ${r.to}`.toLowerCase(); return words.every((w) => t.includes(w)); });
   $('tariffs').replaceChildren(hits.length ? el('table', {}, el('thead', {}, el('tr', {}, ...['Jemput', 'Antar', 'Ongkir'].map((t) => el('th', { textContent: t })))),
-    el('tbody', {}, ...hits.map((r) => el('tr', {}, el('td', { textContent: r.from }),
-      el('td', {}, r.to, ...(r.check ? [el('small', { textContent: `Cek: ${r.check}` })] : [])),
+    el('tbody', {}, ...hits.map((r) => el('tr', {}, el('td', { textContent: soft(r.from) }),
+      el('td', {}, soft(r.to), ...(r.check ? [el('small', { textContent: `Cek: ${r.check}` })] : [])),
       el('td', { textContent: r.price == null ? 'Nego' : `${r.price}K${r.nego ? '/nego' : ''}` }))))) : el('p', { className: 'hint', textContent: 'Tidak ada tarif yang cocok. Coba nama wilayah lain.' }));
 }
 $('search').addEventListener('input', renderTariffs);

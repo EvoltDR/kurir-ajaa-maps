@@ -78,7 +78,7 @@ h2 { font: 400 23px/1.2 var(--display); }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th { position: sticky; top: 0; background: var(--deep); color: #fff; text-align: left; font-weight: 600; }
 th, td { padding: 9px 10px; vertical-align: top; }
-td { border-bottom: 1px solid #D5EFF1; overflow-wrap: anywhere; }
+td { border-bottom: 1px solid #D5EFF1; overflow-wrap: break-word; }
 th:last-child, td:last-child { text-align: right; white-space: nowrap; }
 td small { display: block; color: #9A2F1C; }
 #tariffs .hint { padding: 16px; }
