@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kurir Ajaa Maps</title>
+<meta name="description" content="Peta zona dan hitung ongkir Kurir Ajaa Majene.">
+<meta name="theme-color" content="#0B4A54">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/logo-192.png">
+<link rel="apple-touch-icon" href="assets/logo-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body data-view="peta">
+<div id="map" aria-label="Peta zona ongkir"></div>
+
+<button id="locate" class="locate" type="button" aria-pressed="false">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+  <span>Posisi saya</span>
+</button>
+
+<main class="panel">
+  <header class="brand">
+    <img src="assets/logo-192.png" width="48" height="48" alt="">
+    <h1>Kurir Ajaa</h1>
+  </header>
+
+  <nav class="tabs" aria-label="Menu">
+    <button type="button" data-go="peta">Peta</button>
+    <button type="button" data-go="hitung">Hitung</button>
+    <button type="button" data-go="catatan">Catatan</button>
+    <button type="button" data-go="tarif">Tarif</button>
+  </nav>
+
+  <section class="view" data-panel="peta">
+    <label class="field"><span>Ongkir dari</span><select id="origin"></select></label>
+    <div class="legend" id="legend"></div>
+    <div id="here" class="here" hidden></div>
+    <div id="zone-info"></div>
+  </section>
+
+  <section class="view" data-panel="hitung">
+    <form id="order">
+      <div id="pickups" class="stops"></div>
+      <div id="drops" class="stops"></div>
+      <div class="row">
+        <span id="wait-label">Menunggu</span>
+        <div class="stepper" role="group" aria-labelledby="wait-label">
+          <button type="button" data-wait="-30" aria-label="Kurangi 30 menit">−</button>
+          <output id="wait">0 menit</output>
+          <button type="button" data-wait="30" aria-label="Tambah 30 menit">+</button>
+        </div>
+      </div>
+      <label class="row"><span>Kue tart / ulang tahun</span><input type="checkbox" id="cake" class="switch" role="switch"></label>
+      <div id="receipt" class="receipt" aria-live="polite"></div>
+      <div class="two">
+        <label class="field"><span>Kurir</span><input id="courier" autocomplete="off" maxlength="60"></label>
+        <label class="field"><span>Keterangan</span><input id="note" autocomplete="off" maxlength="200"></label>
+      </div>
+      <label class="field" id="deal-field" hidden><span>Harga setelah nego (ribu)</span><input id="deal" type="number" min="1" max="999" inputmode="numeric"></label>
+      <div class="actions">
+        <button class="primary" type="submit">Simpan order</button>
+        <button class="plain" type="button" id="copy">Salin rincian</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="view" data-panel="catatan">
+    <div id="summary" class="summary"></div>
+    <div id="orders"></div>
+    <button class="plain" type="button" id="csv">Unduh CSV</button>
+  </section>
+
+  <section class="view" data-panel="tarif">
+    <label class="field"><span>Cari tarif</span><input id="search" type="search" placeholder="Misal: lutang camba"></label>
+    <div id="tariffs"></div>
+    <details>
+      <summary>Aturan tambahan</summary>
+      <form id="rules">
+        <label class="row"><span>Dalam satu zona (ribu)</span><input name="inZone" type="number" min="0" max="99" required></label>
+        <label class="row"><span>Tambahan titik ke-2, 3, 4</span><input name="extraPattern" pattern="\s*\d+(\s*[-,]\s*\d+)*\s*" title="Angka dipisah tanda hubung, misal 2-1-2" required></label>
+        <label class="row"><span>Tunggu per 30 menit (ribu)</span><input name="waitFee" type="number" min="0" max="99" required></label>
+        <label class="row"><span>Kue tart (ribu)</span><input name="cakeFee" type="number" min="0" max="99" required></label>
+        <div class="actions"><button class="primary" type="submit">Simpan aturan</button><button class="plain" type="button" id="rules-reset">Kembalikan awal</button></div>
+      </form>
+    </details>
+    <details>
+      <summary>Atur posisi zona</summary>
+      <p id="approx-note"></p>
+      <div class="actions"><button class="primary" type="button" id="edit-zones">Geser titik zona</button><button class="plain" type="button" id="zones-export">Unduh posisi</button><button class="plain" type="button" id="zones-reset">Kembalikan awal</button></div>
+    </details>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/d3-delaunay.min.js"></script>
+<script src="vendor/polygon-clipping.min.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

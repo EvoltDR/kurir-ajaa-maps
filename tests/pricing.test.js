@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { baseFare, extraPoints, quote, DEFAULT_RULES } from '../js/pricing.js';
+import { ZONES } from '../data/zones.js';
+import { TARIFFS } from '../data/tariffs.js';
+
+test('contoh admin: Lembang + minuman di kota, antar ke Camba = 14K', () => {
+  const q = quote({ pickups: ['lembang', 'kota'], drops: ['camba'] });
+  assert.equal(q.base.price, 12);
+  assert.equal(q.total, 14);
+});
+test('contoh admin: jemput di kota antar ke Lutang tetap 10K', () =>
+  assert.equal(quote({ pickups: ['kota'], drops: ['lutang'] }).total, 10));
+test('dua zona 8K tanpa baris tabel: 8 + 8 = 11, jadi 12', () => {
+  const f = baseFare('pullaewa', 'camba');
+  assert.deepEqual([f.price, f.source], [12, 'perkiraan']);
+});
+test('pola 2-1-2 berulang', () =>
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map((n) => extraPoints(n)), [0, 2, 3, 5, 7, 8, 10]));
+test('dalam satu zona 5K', () =>
+  assert.deepEqual([1, 2, 3].map((n) => quote({ pickups: ['lembang'], drops: Array(n).fill('lembang') }).total), [5, 7, 8]));
+test('menunggu per 30 menit penuh dan kue', () => {
+  assert.equal(quote({ pickups: ['kota'], drops: ['lembang'], waitMinutes: 29 }).total, 7);
+  assert.equal(quote({ pickups: ['kota'], drops: ['lembang'], waitMinutes: 60, cake: true }).total, 13);
+});
+test('nego', () => {
+  assert.equal(quote({ pickups: ['kota'], drops: ['petoosang'] }).total, null);
+  const q = quote({ pickups: ['kota'], drops: ['pamboang'] });
+  assert.deepEqual([q.total, q.nego], [20, true]);
+});
+test('baris Lutang menang atas TLM/MLG/LTG', () => {
+  assert.equal(baseFare('lutang', 'camba').price, 12);
+  assert.equal(baseFare('talumung', 'camba').price, 13);
+});
+test('data lengkap: 116 baris, id valid, tidak ada harga bertabrakan', () => {
+  assert.equal(TARIFFS.length, 116); // nomor 62 dipakai dua kali di tabel asli
+  const ids = new Set(ZONES.map((z) => z.id));
+  assert.equal(ids.size, ZONES.length);
+  const seen = new Map();
+  for (const r of TARIFFS) for (const a of r.fromIds) for (const b of r.toIds) {
+    assert.ok(ids.has(a) && ids.has(b), `${a}>${b}`);
+    if (r.skip.includes(a)) continue;
+    const k = `${a}>${b}`;
+    if (seen.has(k)) assert.equal(seen.get(k), r.price, k);
+    seen.set(k, r.price);
+  }
+  for (const a of ids) for (const b of ids) assert.ok(baseFare(a, b, DEFAULT_RULES));
+});
