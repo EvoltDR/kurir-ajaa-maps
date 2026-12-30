@@ -51,7 +51,7 @@ export function extraPoints(points, pattern = DEFAULT_RULES.extraPattern) {
 }
 
 /** Hitung satu order: beberapa titik jemput dan/atau titik antar. */
-export function quote({ pickups, drops, waitMinutes = 0, cake = false }, rules = DEFAULT_RULES) {
+export function quote({ pickups, drops, waitMinutes = 0, cake = false, up = 0 }, rules = DEFAULT_RULES) {
   const p = pickups.filter(Boolean), d = drops.filter(Boolean);
   if (!p.length || !d.length) return null;
 
@@ -70,6 +70,7 @@ export function quote({ pickups, drops, waitMinutes = 0, cake = false }, rules =
   const waits = Math.floor(Math.max(0, waitMinutes) / 30);
   if (waits) lines.push({ key: 'wait', label: `Menunggu ${waits * 30} menit`, amount: waits * rules.waitFee });
   if (cake) lines.push({ key: 'cake', label: 'Kue tart / ulang tahun', amount: rules.cakeFee });
+  if (up > 0) lines.push({ key: 'up', label: 'Up ongkir', amount: up });
 
   const addons = lines.reduce((s, l) => s + l.amount, 0);
   return { base, points, lines, addons, nego: base.nego, total: base.price == null ? null : base.price + addons };

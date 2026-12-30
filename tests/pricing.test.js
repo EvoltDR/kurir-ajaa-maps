@@ -46,3 +46,9 @@ test('data lengkap: 116 baris, id valid, tidak ada harga bertabrakan', () => {
   }
   for (const a of ids) for (const b of ids) assert.ok(baseFare(a, b, DEFAULT_RULES));
 });
+
+test('up ongkir manual ditambahkan ke total, order lama tanpa up tetap sama', () => {
+  assert.equal(quote({ pickups: ['kota'], drops: ['lutang'], up: 2 }).total, 12);
+  assert.equal(quote({ pickups: ['lembang', 'kota'], drops: ['camba'], up: 1 }).total, 15);
+  assert.equal(quote({ pickups: ['kota'], drops: ['lutang'] }).lines.length, 0);
+});

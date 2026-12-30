@@ -1,10 +1,15 @@
 import { ZONES } from '../data/zones.js';
+import { placeUrl, routeUrl, parsePlace, isShortLink } from './gmaps.js';
 import { TARIFFS } from '../data/tariffs.js';
 import { DEFAULT_RULES, baseFare, quote, rupiah, short } from './pricing.js';
 import { store } from './store.js';
 import { createZoneMap, LEGEND } from './zones-map.js';
 
 const $ = (id) => document.getElementById(id);
+if (!$('up')) { // halaman lama dari cache bertemu kode baru
+  if (!sessionStorage.getItem('ka-reload')) { sessionStorage.setItem('ka-reload', '1'); location.reload(); }
+  throw new Error('Halaman lama, memuat ulang');
+}
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const nameOf = (id) => ZONES.find((z) => z.id === id)?.name ?? id;
 const SOURCE = {
@@ -17,7 +22,7 @@ const state = {
   origin: 'kota', selected: null, here: null, editing: false,
   order: blankOrder(),
 };
-function blankOrder() { return { pickups: ['kota'], drops: [''], waitMinutes: 0, cake: false }; }
+function blankOrder() { return { pickups: ['kota'], drops: [''], waitMinutes: 0, cake: false, up: 0 }; }
 
 let toastTimer;
 function toast(text) {
@@ -34,16 +39,17 @@ document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click'
 /* ---------- Peta ---------- */
 const zoneMap = createZoneMap($('map'), {
   onSelect: (id) => { selectZone(id); if (document.body.dataset.view !== 'hitung') go('peta'); },
-  onMove: (id, lat, lng) => {
-    const saved = store.savePositions({ ...store.positions(), [id]: { lat, lng } });
-    zoneMap.setZones(placedZones());
-    renderApprox(); renderHere();
-    toast(saved ? `Posisi ${nameOf(id)} disimpan` : 'Posisi tidak tersimpan. Penyimpanan browser penuh atau diblokir.');
-  },
+  onMove: (id, lat, lng) => moveZone(id, lat, lng),
 });
+function moveZone(id, lat, lng) {
+  const saved = store.savePositions({ ...store.positions(), [id]: { lat, lng } });
+  zoneMap.setZones(placedZones());
+  renderApprox(); renderHere(); renderZone();
+  toast(saved ? `Posisi ${nameOf(id)} disimpan` : 'Posisi tidak tersimpan. Penyimpanan browser penuh atau diblokir.');
+}
 const placedZones = () => {
   const moved = store.positions();
-  return ZONES.map((z) => (moved[z.id] ? { ...z, ...moved[z.id], ok: true } : z));
+  return ZONES.map((z) => (moved[z.id] ? { ...z, ...moved[z.id], ok: true, more: [] } : z));
 };
 const sorted = [...ZONES].sort((a, b) => (b.id === 'kota') - (a.id === 'kota') || a.name.localeCompare(b.name, 'id'));
 function options(select, value, empty) {
@@ -54,6 +60,8 @@ function options(select, value, empty) {
 function selectZone(id, fly) { state.selected = id; zoneMap.select(id, fly); renderZone(); }
 function setOrigin(id) { state.origin = id; $('origin').value = id; zoneMap.setOrigin(id, state.rules); renderZone(); renderHere(); }
 $('origin').addEventListener('change', (e) => setOrigin(e.target.value));
+
+const mapsLink = (href, text) => el('a', { className: 'plain', href, target: '_blank', rel: 'noopener', textContent: text });
 
 function renderZone() {
   const id = state.selected, box = $('zone-info');
@@ -67,7 +75,8 @@ function renderZone() {
   if (!zone.ok) kids.push(el('p', { className: 'warn', textContent: 'Letak zona ini di peta masih perkiraan.' }));
   kids.push(el('div', { className: 'actions' },
     el('button', { type: 'button', className: 'primary', textContent: 'Antar ke sini', onclick: () => putStop('drops', id) }),
-    el('button', { type: 'button', className: 'plain', textContent: 'Jemput di sini', onclick: () => putStop('pickups', id) })));
+    el('button', { type: 'button', className: 'plain', textContent: 'Jemput di sini', onclick: () => putStop('pickups', id) }),
+    mapsLink(placeUrl(zone), 'Buka di Google Maps')));
   box.replaceChildren(...kids);
 }
 function putStop(kind, id) {
@@ -144,15 +153,20 @@ function renderReceipt() {
   if (q.base.source === 'perkiraan') notes.push('Rute ini belum ada di tabel, jadi harganya perkiraan.');
   if (q.nego && q.total != null) notes.push('Rute ini masih bisa dinego.');
   if (notes.length) kids.push(el('p', { textContent: notes.join(' ') }));
+  const spots = placedZones(), stops = [...state.order.pickups, ...state.order.drops].map((id) => spots.find((z) => z.id === id));
+  kids.push(mapsLink(routeUrl(stops), 'Lihat rute di Google Maps'));
   box.replaceChildren(...kids);
 }
 function renderOrder() {
   renderStops('pickups'); renderStops('drops');
-  $('wait').textContent = `${state.order.waitMinutes} menit`; $('cake').checked = state.order.cake;
+  $('wait').textContent = `${state.order.waitMinutes} menit`; $('up').textContent = `${state.order.up}K`; $('cake').checked = state.order.cake;
   renderReceipt();
 }
 document.querySelectorAll('[data-wait]').forEach((b) => b.addEventListener('click', () => {
   state.order.waitMinutes = Math.min(600, Math.max(0, state.order.waitMinutes + Number(b.dataset.wait))); renderOrder();
+}));
+document.querySelectorAll('[data-up]').forEach((b) => b.addEventListener('click', () => {
+  state.order.up = Math.min(99, Math.max(0, state.order.up + Number(b.dataset.up))); renderOrder();
 }));
 $('cake').addEventListener('change', (e) => { state.order.cake = e.target.checked; renderReceipt(); });
 
@@ -185,7 +199,7 @@ function renderOrders() {
   $('csv').hidden = !all.length;
   $('orders').replaceChildren(...(all.length ? all.map((o) => el('article', { className: 'order' },
     el('div', {}, el('h3', { textContent: routeText(o) }),
-      el('p', { textContent: [new Date(o.at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }), o.courier, o.note].filter(Boolean).join(', ') })),
+      el('p', { textContent: [new Date(o.at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }), o.up ? `up ${o.up}K` : '', o.courier, o.note].filter(Boolean).join(', ') })),
     el('strong', { textContent: rupiah(o.total) }),
     el('button', { type: 'button', className: 'x', ariaLabel: 'Hapus order', textContent: '×', onclick: () => {
       if (!confirm('Hapus order ini dari catatan?')) return;
@@ -198,8 +212,8 @@ function download(name, text, type) {
 }
 $('csv').addEventListener('click', () => {
   const safe = (v) => { const s = String(v ?? ''); return `"${(/^[=+\-@\t\r]/.test(s) ? "'" + s : s).replaceAll('"', '""')}"`; };
-  const rows = store.orders().map((o) => [new Date(o.at).toLocaleString('sv-SE'), o.pickups.map(nameOf).join(' + '), o.drops.map(nameOf).join(' + '), o.waitMinutes, o.cake ? 'ya' : 'tidak', o.courier, o.note, o.total * 1000]);
-  download('catatan-kurir-ajaa.csv', '\ufeff' + [['Waktu', 'Jemput', 'Antar', 'Tunggu (menit)', 'Kue', 'Kurir', 'Keterangan', 'Total'], ...rows].map((r) => r.map(safe).join(',')).join('\r\n'), 'text/csv');
+  const rows = store.orders().map((o) => [new Date(o.at).toLocaleString('sv-SE'), o.pickups.map(nameOf).join(' + '), o.drops.map(nameOf).join(' + '), o.waitMinutes, o.cake ? 'ya' : 'tidak', (o.up ?? 0) * 1000, o.courier, o.note, o.total * 1000]);
+  download('catatan-kurir-ajaa.csv', '\ufeff' + [['Waktu', 'Jemput', 'Antar', 'Tunggu (menit)', 'Kue', 'Up ongkir', 'Kurir', 'Keterangan', 'Total'], ...rows].map((r) => r.map(safe).join(',')).join('\r\n'), 'text/csv');
 });
 
 /* ---------- Tarif ---------- */
@@ -227,12 +241,35 @@ $('rules-reset').addEventListener('click', () => { store.saveRules({}); applyRul
 
 function renderApprox() {
   const n = placedZones().filter((z) => !z.ok).length;
-  $('approx-note').textContent = `${n} dari ${ZONES.length} zona masih perkiraan letaknya (titik oranye). Geser titiknya ke lokasi yang benar, batas zona ikut menyesuaikan.`;
+  $('approx-note').textContent = `${n} dari ${ZONES.length} zona masih perkiraan letaknya (kotak oranye). Geser titiknya ke lokasi yang benar, batas zona ikut menyesuaikan.`;
 }
 $('edit-zones').addEventListener('click', () => {
   state.editing = !state.editing; zoneMap.edit(state.editing); document.body.classList.toggle('editing', state.editing);
   $('edit-zones').textContent = state.editing ? 'Selesai menggeser' : 'Geser titik zona';
   $('edit-zones').scrollIntoView({ block: 'center' });
+});
+/* ---------- Koordinat dari Google Maps ---------- */
+function readPlace(input) {
+  const spot = parsePlace(input.value);
+  if (spot) return spot;
+  toast(isShortLink(input.value) ? 'Tautan pendek tidak bisa dibaca. Di Google Maps, tekan lama lokasinya lalu salin angka koordinatnya.'
+    : 'Koordinat tidak terbaca. Contoh yang benar: -3.5428, 118.9647');
+  input.focus(); return null;
+}
+$('find').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const spot = readPlace($('find-text')); if (!spot) return;
+  zoneMap.setPin(spot.lat, spot.lng);
+  const zone = zoneMap.zoneAt(spot.lat, spot.lng);
+  if (zone) selectZone(zone.id); else toast('Lokasi itu di luar semua zona.');
+});
+$('place-zone').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const spot = readPlace($('place-text')); if (!spot) return;
+  if (spot.lat < -3.6 || spot.lat > -3.4 || spot.lng < 118.86 || spot.lng > 119.12) { toast('Koordinat itu di luar wilayah Majene dan sekitarnya.'); return; }
+  moveZone($('place-id').value, spot.lat, spot.lng); $('place-text').value = '';
+  if (state.editing) zoneMap.edit(true);
+  zoneMap.select($('place-id').value, true);
 });
 $('zones-export').addEventListener('click', () => download('posisi-zona.json', JSON.stringify(placedZones(), null, 2), 'application/json'));
 $('zones-reset').addEventListener('click', () => {
@@ -241,5 +278,7 @@ $('zones-reset').addEventListener('click', () => {
 });
 
 options($('origin'), 'kota');
+options($('place-id'), 'paccana'); $('place-id').querySelector('[value=kota]').remove();
+navigator.storage?.persist?.().catch(() => {}); // minta browser tidak membersihkan catatan
 zoneMap.setZones(placedZones());
 setOrigin('kota'); renderOrder(); renderOrders(); renderTariffs(); fillRules(); renderApprox(); go('peta');

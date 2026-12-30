@@ -1,4 +1,5 @@
 import { LAND } from '../data/land.js';
+import { CITY } from '../data/zones.js';
 import { baseFare, short } from './pricing.js';
 
 const BANDS = [
@@ -19,13 +20,21 @@ const circle = (z, km) => {
   })]];
 };
 
-/** Tiap tempat ikut zona dengan titik terdekat, dipotong garis pantai dan jarak maksimum. */
+/** Kota memakai batasnya sendiri. Tempat lain ikut zona dengan titik terdekat, dipotong garis pantai dan jarak maksimum. */
 export function buildCells(zones, maxKm = 1.3) {
-  const vor = d3.Delaunay.from(zones, (z) => z.lng * KX, (z) => z.lat).voronoi([118.8 * KX, -3.65, 119.2 * KX, -3.35]);
-  return zones.map((z, i) => {
+  const seeds = zones.flatMap((z) => (z.id === 'kota' ? [] : [z, ...z.more.map(([lat, lng]) => ({ lat, lng }))].map((p) => ({ ...p, zone: z.id }))));
+  const vor = d3.Delaunay.from(seeds, (s) => s.lng * KX, (s) => s.lat).voronoi([118.8 * KX, -3.65, 119.2 * KX, -3.35]);
+  const parts = new Map();
+  seeds.forEach((s, i) => {
     const cell = vor.cellPolygon(i);
-    if (!cell) return [];
-    return polygonClipping.intersection([cell.map(([x, y]) => [x / KX, y])], circle(z, maxKm)[0], [LAND]);
+    if (!cell) return;
+    const shape = polygonClipping.intersection([cell.map(([x, y]) => [x / KX, y])], circle(s, maxKm)[0], [LAND]);
+    if (shape.length) parts.set(s.zone, [...(parts.get(s.zone) ?? []), shape]);
+  });
+  return zones.map((z) => {
+    if (z.id === 'kota') return polygonClipping.intersection([CITY], [LAND]);
+    const own = parts.get(z.id);
+    return own ? polygonClipping.difference(polygonClipping.union(...own), [CITY]) : [];
   });
 }
 
@@ -89,7 +98,7 @@ export function createZoneMap(el, { onSelect, onMove }) {
   }
   map.on('zoomend moveend', drawLabels);
 
-  let me, halo;
+  let me, halo, pin;
   return {
     map,
     setZones(v) { zones = v; rebuild(); },
@@ -111,11 +120,17 @@ export function createZoneMap(el, { onSelect, onMove }) {
       me.setLatLng([lat, lng]); halo.setLatLng([lat, lng]).setRadius(accuracy);
       if (center) map.setView([lat, lng], Math.max(map.getZoom(), 15));
     },
+    setPin(lat, lng) {
+      pin?.remove();
+      pin = L.marker([lat, lng], { interactive: false, zIndexOffset: 900, icon: L.divIcon({ className: 'pin', iconSize: [18, 18] }) }).addTo(map);
+      map.setView([lat, lng], Math.max(map.getZoom(), 15));
+    },
     clearMe() { me?.remove(); halo?.remove(); me = halo = null; },
     edit(on) {
       editing = on; handles.clearLayers(); drawLabels();
       if (!on) return;
       for (const z of zones) {
+        if (z.id === 'kota') continue; // kota memakai garis batas, bukan titik
         L.marker([z.lat, z.lng], { draggable: true, title: z.name, alt: z.name, icon: L.divIcon({ className: 'handle' + (z.ok ? '' : ' is-approx'), iconSize: [22, 22] }) })
           .bindTooltip(document.createTextNode(z.name).textContent.replace(/[<>&]/g, ''), { direction: 'top', offset: [0, -10] })
           .on('dragend', (e) => { const p = e.target.getLatLng(); onMove(z.id, +p.lat.toFixed(5), +p.lng.toFixed(5)); })

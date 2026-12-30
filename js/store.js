@@ -1,6 +1,13 @@
-// Penyimpanan di perangkat ini. Nanti cukup ganti isi file ini untuk memakai Firebase.
+// Penyimpanan di perangkat ini. Kunci 'ka:orders' berisi catatan pengguna:
+// jangan ganti nama atau bentuk lamanya, cukup tambah kolom baru.
+// Nanti cukup ganti isi file ini untuk memakai Firebase.
 const read = (key, fallback) => {
-  try { return JSON.parse(localStorage.getItem('ka:' + key)) ?? fallback; } catch { return fallback; }
+  let raw = null;
+  try { raw = localStorage.getItem('ka:' + key); return JSON.parse(raw) ?? fallback; } catch {
+    // Data tidak terbaca: simpan salinannya supaya tidak tertimpa.
+    try { if (raw) localStorage.setItem(`ka:${key}:rusak`, raw); } catch { /* penyimpanan penuh */ }
+    return fallback;
+  }
 };
 const write = (key, value) => {
   try { localStorage.setItem('ka:' + key, JSON.stringify(value)); return true; } catch { return false; }
