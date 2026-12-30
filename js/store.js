@@ -21,4 +21,6 @@ export const store = {
   savePositions: (v) => write('positions', v),
   places: () => read('places', []),
   savePlaces: (v) => write('places', v),
+  seen: () => read('seen', 0),
+  saveSeen: (v) => write('seen', v),
 };

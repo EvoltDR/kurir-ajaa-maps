@@ -1,4 +1,5 @@
 import { ZONES, placesOf } from '../data/zones.js';
+import { UPDATES } from '../data/updates.js';
 import { PLACES_OSM } from '../data/places.js';
 import { placeUrl, routeUrl, searchUrl, parsePlace, isShortLink } from './gmaps.js';
 import { TARIFFS } from '../data/tariffs.js';
@@ -7,8 +8,8 @@ import { store } from './store.js';
 import { createZoneMap, LEGEND } from './zones-map.js';
 
 const $ = (id) => document.getElementById(id);
-if (!$('add-place')) { // halaman lama dari cache bertemu kode baru
-  if (!sessionStorage.getItem('ka-reload-7')) { sessionStorage.setItem('ka-reload-7', '1'); location.reload(); }
+if (!$('updates')) { // halaman lama dari cache bertemu kode baru
+  if (!sessionStorage.getItem('ka-reload-8')) { sessionStorage.setItem('ka-reload-8', '1'); location.reload(); }
   throw new Error('Halaman lama, memuat ulang');
 }
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -391,3 +392,17 @@ options($('add-zone'), '', 'Otomatis dari koordinat');
 navigator.storage?.persist?.().catch(() => {}); // minta browser tidak membersihkan catatan
 zoneMap.setZones(placedZones()); loadPlaces();
 setOrigin('kota'); renderOrder(); renderOrders(); renderTariffs(); fillRules(); renderApprox(); go('peta');
+
+/* ---------- Pembaruan ---------- */
+const longDate = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('id-ID', { dateStyle: 'long' });
+const updateItems = (u) => el('ul', {}, ...u.items.map((t) => el('li', { textContent: t })));
+function showUpdates() {
+  const [now, ...past] = UPDATES;
+  $('updates-body').replaceChildren(el('h3', { textContent: now.title }), el('p', { textContent: longDate(now.date) }), updateItems(now),
+    ...past.map((u) => el('details', {}, el('summary', { textContent: `${u.title}, ${longDate(u.date)}` }), updateItems(u))));
+  store.saveSeen(now.id); $('bell').classList.remove('has-new'); $('bell').ariaLabel = 'Lihat pembaruan';
+  $('updates').showModal(); $('updates').focus(); $('updates-body').scrollTop = 0;
+}
+$('bell').addEventListener('click', showUpdates);
+$('updates').addEventListener('click', (e) => { if (e.target === $('updates')) $('updates').close(); });
+if (store.seen() < UPDATES[0].id) { $('bell').classList.add('has-new'); $('bell').ariaLabel = 'Lihat pembaruan, ada yang baru'; showUpdates(); }

@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="css/app.css?v=7">
+<link rel="stylesheet" href="css/app.css?v=8">
 </head>
 <body data-view="peta">
 <div id="map" aria-label="Peta zona ongkir"></div>
@@ -27,6 +27,9 @@
   <header class="brand">
     <img src="assets/logo-192.png" width="48" height="48" alt="">
     <h1>Kurir Ajaa</h1>
+    <button type="button" id="bell" class="bell" aria-label="Lihat pembaruan" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 21h4"/></svg>
+    </button>
   </header>
 
   <nav class="tabs" aria-label="Menu">
@@ -38,7 +41,7 @@
 
   <section class="view" data-panel="peta">
     <div class="paste">
-      <label class="field"><span>Cari lokasi</span><input id="place-search" type="search" autocomplete="off" placeholder="Nama wilayah, sekolah, atau toko"></label>
+      <label class="field"><span>Cari lokasi</span><input id="place-search" type="search" autocomplete="off" placeholder="Nama wilayah atau toko"></label>
       <button class="plain" type="button" id="place-all" aria-expanded="false" aria-controls="place-list">Semua</button>
     </div>
     <ul id="place-list" class="places" hidden></ul>
@@ -130,13 +133,18 @@
     </details>
   </section>
 </main>
+<dialog id="updates" class="updates" tabindex="-1" aria-labelledby="updates-title">
+  <h2 id="updates-title">Yang baru di Kurir Ajaa</h2>
+  <div id="updates-body"></div>
+  <form method="dialog"><button class="primary">Mengerti</button></form>
+</dialog>
 <div id="toast" role="status"></div>
 
 <!-- Naikkan angka v setiap rilis supaya HP tidak mencampur file lama dan baru. -->
-<script type="importmap">{"imports":{"./js/pricing.js":"./js/pricing.js?v=7","./js/store.js":"./js/store.js?v=7","./js/gmaps.js":"./js/gmaps.js?v=7","./js/zones-map.js":"./js/zones-map.js?v=7","./data/zones.js":"./data/zones.js?v=7","./data/tariffs.js":"./data/tariffs.js?v=7","./data/land.js":"./data/land.js?v=7","./data/places.js":"./data/places.js?v=7"}}</script>
+<script type="importmap">{"imports":{"./js/pricing.js":"./js/pricing.js?v=8","./js/store.js":"./js/store.js?v=8","./js/gmaps.js":"./js/gmaps.js?v=8","./js/zones-map.js":"./js/zones-map.js?v=8","./data/zones.js":"./data/zones.js?v=8","./data/tariffs.js":"./data/tariffs.js?v=8","./data/land.js":"./data/land.js?v=8","./data/places.js":"./data/places.js?v=8","./data/updates.js":"./data/updates.js?v=8"}}</script>
 <script src="vendor/leaflet.js"></script>
 <script src="vendor/d3-delaunay.min.js"></script>
 <script src="vendor/polygon-clipping.min.js"></script>
-<script type="module" src="js/app.js?v=7"></script>
+<script type="module" src="js/app.js?v=8"></script>
 </body>
 </html>
