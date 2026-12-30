@@ -10,7 +10,7 @@ Buka http://localhost:5173. Tes hitungan: `npm test`.
 
 ## Isi
 
-- `data/tariffs.js`: tabel ongkir 2026 (baris 1-115). Ubah harga di sini.
+- `data/tariffs.js`: tabel ongkir 2026 (baris 1-116). Ubah harga di sini.
 - `data/zones.js`: titik tengah zona. `ok` = false berarti letaknya masih perkiraan.
 - `js/pricing.js`: aturan hitung (2-1-2, tunggu, kue, antar zona).
 - `js/zones-map.js`: peta dan batas zona.

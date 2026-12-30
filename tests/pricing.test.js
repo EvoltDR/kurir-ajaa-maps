@@ -32,8 +32,8 @@ test('baris Lutang menang atas TLM/MLG/LTG', () => {
   assert.equal(baseFare('lutang', 'camba').price, 12);
   assert.equal(baseFare('talumung', 'camba').price, 13);
 });
-test('data lengkap: 116 baris, id valid, tidak ada harga bertabrakan', () => {
-  assert.equal(TARIFFS.length, 116); // nomor 62 dipakai dua kali di tabel asli
+test('data lengkap: 117 baris, id valid, tidak ada harga bertabrakan', () => {
+  assert.equal(TARIFFS.length, 117); // nomor 62 dipakai dua kali di tabel asli
   const ids = new Set(ZONES.map((z) => z.id));
   assert.equal(ids.size, ZONES.length);
   const seen = new Map();
@@ -51,4 +51,8 @@ test('up ongkir manual ditambahkan ke total, order lama tanpa up tetap sama', ()
   assert.equal(quote({ pickups: ['kota'], drops: ['lutang'], up: 2 }).total, 12);
   assert.equal(quote({ pickups: ['lembang', 'kota'], drops: ['camba'], up: 1 }).total, 15);
   assert.equal(quote({ pickups: ['kota'], drops: ['lutang'] }).lines.length, 0);
+});
+
+test('BTN Adzalina 7K dari kota', () => {
+  assert.equal(quote({ pickups: ['kota'], drops: ['adzalina'] }).total, 7);
 });
