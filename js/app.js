@@ -1,25 +1,28 @@
 import { ZONES, placesOf } from '../data/zones.js';
-import { placeUrl, routeUrl, parsePlace, isShortLink } from './gmaps.js';
+import { PLACES_OSM } from '../data/places.js';
+import { placeUrl, routeUrl, searchUrl, parsePlace, isShortLink } from './gmaps.js';
 import { TARIFFS } from '../data/tariffs.js';
-import { DEFAULT_RULES, baseFare, quote, rupiah, short } from './pricing.js';
+import { DEFAULT_RULES, PLACES, baseFare, quote, rupiah, short } from './pricing.js';
 import { store } from './store.js';
 import { createZoneMap, LEGEND } from './zones-map.js';
 
 const $ = (id) => document.getElementById(id);
-if (!$('place-search')) { // halaman lama dari cache bertemu kode baru
-  if (!sessionStorage.getItem('ka-reload-6')) { sessionStorage.setItem('ka-reload-6', '1'); location.reload(); }
+if (!$('add-place')) { // halaman lama dari cache bertemu kode baru
+  if (!sessionStorage.getItem('ka-reload-7')) { sessionStorage.setItem('ka-reload-7', '1'); location.reload(); }
   throw new Error('Halaman lama, memuat ulang');
 }
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
-const nameOf = (id) => ZONES.find((z) => z.id === id)?.name ?? id;
+const nameOf = (id) => PLACES.get(id)?.name ?? ZONES.find((z) => z.id === id)?.name ?? id;
+const zoneIdOf = (id) => (PLACES.has(id) ? PLACES.get(id).zone : id);
 const SOURCE = {
   tabel: 'Sesuai tabel ongkir', balik: 'Memakai tarif arah sebaliknya di tabel',
   'dalam-zona': 'Ongkir dalam satu zona', perkiraan: 'Perkiraan, rute ini belum ada di tabel',
+  khusus: 'Ongkir khusus tempat ini',
 };
 
 const state = {
   rules: { ...DEFAULT_RULES, ...store.rules() },
-  origin: 'kota', selected: null, here: null, editing: false,
+  origin: 'kota', selected: null, place: null, here: null, editing: false,
   order: blankOrder(),
 };
 function blankOrder() { return { pickups: ['kota'], drops: [''], waitMinutes: 0, cake: false, up: 0 }; }
@@ -40,10 +43,11 @@ document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click'
 const zoneMap = createZoneMap($('map'), {
   onSelect: (id) => { selectZone(id); if (document.body.dataset.view !== 'hitung') go('peta'); },
   onMove: (id, lat, lng) => moveZone(id, lat, lng),
+  onPlace: (id) => { selectPlace(id); if (document.body.dataset.view !== 'hitung') go('peta'); },
 });
 function moveZone(id, lat, lng) {
   const saved = store.savePositions({ ...store.positions(), [id]: { lat, lng } });
-  zoneMap.setZones(placedZones());
+  zoneMap.setZones(placedZones()); loadPlaces();
   renderApprox(); renderHere(); renderZone();
   toast(saved ? `Posisi ${nameOf(id)} disimpan` : 'Posisi tidak tersimpan. Penyimpanan browser penuh atau diblokir.');
 }
@@ -55,15 +59,35 @@ const sorted = [...ZONES].sort((a, b) => (b.id === 'kota') - (a.id === 'kota') |
 function options(select, value, empty) {
   select.replaceChildren(...(empty ? [el('option', { value: '', textContent: empty })] : []),
     ...sorted.map((z) => el('option', { value: z.id, textContent: z.name })));
+  const extra = select.id === 'place-id' || select.id === 'add-zone' ? [] : [...PLACES.values()].filter((p) => p.saved || p.id === value);
+  if (extra.length) select.append(el('optgroup', { label: 'Tempat' }, ...extra.map((p) => el('option', { value: p.id, textContent: p.name }))));
   select.value = value;
 }
-function selectZone(id, fly) { state.selected = id; zoneMap.select(id, fly); renderZone(); }
-function setOrigin(id) { state.origin = id; $('origin').value = id; zoneMap.setOrigin(id, state.rules); renderZone(); renderHere(); renderPlaces(); }
+/* Tempat bernama di dalam zona: dari OpenStreetMap dan yang disimpan pengguna. */
+function loadPlaces() {
+  PLACES.clear();
+  const zoneAt = (lat, lng) => zoneMap.zoneAt(lat, lng)?.id ?? null;
+  for (const p of store.places()) PLACES.set(p.id, { ...p, zone: p.zone ?? zoneAt(p.lat, p.lng), saved: true });
+  const known = new Set(ZONES.flatMap(placesOf).map((p) => p.name.toLowerCase()));
+  PLACES_OSM.forEach(([name, lat, lng], i) => {
+    const zone = zoneAt(lat, lng);
+    if (zone && !known.has(name.toLowerCase())) PLACES.set(`o:${i}`, { id: `o:${i}`, name, lat, lng, zone, fare: null, saved: false });
+  });
+  const zones = placedZones();
+  zoneMap.setPlaces([...PLACES.values()].filter((p) => p.saved).map((p) => ({ ...p, label: p.name, zone: zones.find((z) => z.id === p.zone) })));
+}
+function selectPlace(id) {
+  const p = PLACES.get(id); if (!p) return;
+  state.selected = p.zone; state.place = id; zoneMap.select(p.zone); renderZone();
+}
+function selectZone(id, fly) { state.place = null; state.selected = id; zoneMap.select(id, fly); renderZone(); }
+function setOrigin(id) { state.origin = id; options($('origin'), id); zoneMap.setOrigin(id, state.rules, zoneIdOf(id)); renderZone(); renderHere(); renderPlaces(); }
 $('origin').addEventListener('change', (e) => setOrigin(e.target.value));
 
 const mapsLink = (href, text) => el('a', { className: 'plain', href, target: '_blank', rel: 'noopener', textContent: text });
 
 function renderZone() {
+  if (state.place && PLACES.has(state.place)) { renderPlaceInfo(PLACES.get(state.place)); return; }
   const id = state.selected, box = $('zone-info');
   if (!id) { box.replaceChildren(el('p', { className: 'hint', textContent: 'Ketuk wilayah di peta untuk melihat ongkirnya.' })); return; }
   const fare = baseFare(state.origin, id, state.rules);
@@ -79,10 +103,51 @@ function renderZone() {
     mapsLink(placeUrl(zone), 'Buka di Google Maps')));
   box.replaceChildren(...kids);
 }
+function renderPlaceInfo(p) {
+  const fare = baseFare(state.origin, p.id, state.rules);
+  const kids = [
+    el('div', { className: 'zone-head' }, el('h2', { textContent: p.name }), el('strong', { textContent: short(fare) + (fare.nego && fare.price != null ? ' / nego' : '') })),
+    el('p', { textContent: `${p.zone ? `Masuk zona ${nameOf(p.zone)}` : 'Di luar semua zona'}. ${SOURCE[fare.source]}. Jemput di ${nameOf(state.origin)}.` }),
+    ...(p.saved ? [] : [el('p', { className: 'warn', textContent: 'Letaknya dari data terbuka dan bisa meleset. Cocokkan dulu dengan Google Maps.' })]),
+    el('div', { className: 'actions' },
+      el('button', { type: 'button', className: 'primary', textContent: 'Antar ke sini', onclick: () => putStop('drops', p.id) }),
+      el('button', { type: 'button', className: 'plain', textContent: 'Jemput di sini', onclick: () => putStop('pickups', p.id) }),
+      mapsLink(p.saved ? placeUrl(p) : searchUrl(`${p.name} Majene`), 'Buka di Google Maps'),
+      ...(p.saved ? [el('button', { type: 'button', className: 'plain', textContent: 'Hapus tempat', onclick: () => removePlace(p) })] : [])),
+  ];
+  $('zone-info').replaceChildren(...kids);
+}
+function removePlace(p) {
+  if (!confirm(`Hapus ${p.name} dari daftar tempat? Catatan order tidak ikut terhapus.`)) return;
+  if (!store.savePlaces(store.places().filter((x) => x.id !== p.id))) { toast('Tempat gagal dihapus dari penyimpanan browser.'); return; }
+  const swap = (id) => (id === p.id ? p.zone ?? '' : id);
+  state.order.pickups = state.order.pickups.map(swap); state.order.drops = state.order.drops.map(swap);
+  loadPlaces(); selectZone(p.zone); setOrigin(state.origin === p.id ? p.zone ?? 'kota' : state.origin); renderOrder(); toast(`${p.name} dihapus`);
+}
+function openAdd(name) {
+  $('add-place').open = true; $('add-name').value = name;
+  $('place-search').value = ''; $('place-all').setAttribute('aria-expanded', 'false'); renderPlaces();
+  $('add-place').scrollIntoView({ block: 'start' }); $('add-spot').focus({ preventScroll: true });
+}
+$('add-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('add-name').value.trim(), pick = $('add-zone').value || null, fare = $('add-fare').value ? Number($('add-fare').value) : null;
+  if (!name) { $('add-name').focus(); toast('Isi nama tempatnya dulu.'); return; }
+  let spot;
+  if ($('add-spot').value.trim()) { spot = readPlace($('add-spot')); if (!spot) return; }
+  else if (pick) { const z = placedZones().find((q) => q.id === pick); spot = { lat: z.lat, lng: z.lng }; }
+  else { $('add-spot').focus(); toast('Isi koordinatnya, atau pilih zonanya.'); return; }
+  const id = `p:${Date.now()}`;
+  if (!store.savePlaces([...store.places(), { id, name, lat: spot.lat, lng: spot.lng, zone: pick, fare }])) { toast('Tempat tidak tersimpan. Penyimpanan browser penuh atau diblokir.'); return; }
+  $('add-form').reset(); $('add-place').open = false;
+  loadPlaces(); showPlace(PLACES.get(id)); renderOrder(); toast(`${name} disimpan`);
+});
 /* ---------- Cari lokasi ---------- */
 // Singkatan lama ikut dicari, supaya yang terbiasa mengetik "GPL" tetap ketemu.
 const ALIAS = { talumung: 'TLM', maloga: 'MLG', lutang: 'LTG', tanampali: 'TNP', camba: 'DTG DETENG DISBUDPAR', 'rumah-sakit': 'RS' };
 for (const t of TARIFFS) if (t.fromIds[0] === 'kota') ALIAS[t.toIds[0]] = `${ALIAS[t.toIds[0]] ?? ''} ${t.asli.replace(/^KOTA /, '')}`;
+// Urutan hasil: tempat simpanan, lalu zona, lalu toko dan tempat lain. Dibatasi supaya HP tetap ringan.
+const order = (p) => (p.saved ? 0 : p.id ? 2 : 1), MAX_HITS = 80;
 function renderPlaces() {
   const words = $('place-search').value.toLowerCase().split(/\s+/).filter(Boolean);
   const all = $('place-all').getAttribute('aria-expanded') === 'true', list = $('place-list');
@@ -92,17 +157,24 @@ function renderPlaces() {
   const hits = placedZones().flatMap(placesOf).filter((p) => {
     const t = `${p.name} ${p.main ? ALIAS[p.zone.id] ?? '' : ''}`.toLowerCase();
     return words.every((w) => t.includes(w));
-  }).sort((a, b) => a.name.localeCompare(b.name, 'id'));
-  list.replaceChildren(...(hits.length ? hits.map((p) => {
-    const fare = baseFare(state.origin, p.zone.id, state.rules);
-    const note = !p.main ? `Masuk zona ${p.zone.name}` : p.zone.ok ? '' : 'Letak masih perkiraan';
+  }).concat([...PLACES.values()].filter((p) => (p.saved || words.length) && words.every((w) => p.name.toLowerCase().includes(w))))
+    .sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name, 'id'));
+  const typed = $('place-search').value.trim();
+  const more = typed ? [el('li', { className: 'hint' }, el('p', { textContent: hits.length > MAX_HITS ? `Menampilkan ${MAX_HITS} dari ${hits.length}. Ketik nama lebih lengkap.` : hits.length ? 'Bukan yang dicari?' : `${typed} belum ada di daftar.` }),
+    el('div', { className: 'actions' }, mapsLink(searchUrl(`${typed} Majene`), 'Cari di Google Maps'),
+      el('button', { type: 'button', className: 'plain', textContent: 'Tambah tempat ini', onclick: () => openAdd(typed) })))] : [];
+  list.replaceChildren(...hits.slice(0, typed ? MAX_HITS : Infinity).map((p) => {
+    const fare = baseFare(state.origin, p.id ?? p.zone.id, state.rules);
+    const note = p.id ? (p.saved ? 'Tersimpan. ' : '') + (p.zone ? `Masuk zona ${nameOf(p.zone)}` : 'Di luar semua zona') : !p.main ? `Masuk zona ${p.zone.name}` : p.zone.ok ? '' : 'Letak masih perkiraan';
     return el('li', {}, el('button', { type: 'button', onclick: () => showPlace(p) },
       el('span', {}, p.name, ...(note ? [el('small', { textContent: note })] : [])), el('b', { textContent: short(fare) })));
-  }) : [el('li', { className: 'hint', textContent: 'Lokasi tidak ditemukan. Coba nama lain.' })]));
+  }), ...more);
 }
 function showPlace(p) {
   $('place-search').value = ''; $('place-all').setAttribute('aria-expanded', 'false'); renderPlaces();
-  selectZone(p.zone.id); zoneMap.focus(p.lat, p.lng);
+  if (p.id) selectPlace(p.id); else selectZone(p.zone.id);
+  zoneMap.focus(p.lat, p.lng);
+  if (p.id && !p.saved) zoneMap.setPin(p.lat, p.lng);
   $('place-search').blur(); $('place-search').closest('.view').scrollTop = 0;
 }
 $('place-search').addEventListener('input', renderPlaces);
@@ -184,7 +256,7 @@ function renderReceipt() {
   if (q.base.source === 'perkiraan') notes.push('Rute ini belum ada di tabel, jadi harganya perkiraan.');
   if (q.nego && q.total != null) notes.push('Rute ini masih bisa dinego.');
   if (notes.length) kids.push(el('p', { textContent: notes.join(' ') }));
-  const spots = placedZones(), stops = [...state.order.pickups, ...state.order.drops].map((id) => spots.find((z) => z.id === id));
+  const spots = placedZones(), stops = [...state.order.pickups, ...state.order.drops].map((id) => PLACES.get(id) ?? spots.find((z) => z.id === id));
   kids.push(mapsLink(routeUrl(stops), 'Lihat rute di Google Maps'));
   box.replaceChildren(...kids);
 }
@@ -201,7 +273,9 @@ document.querySelectorAll('[data-up]').forEach((b) => b.addEventListener('click'
 }));
 $('cake').addEventListener('change', (e) => { state.order.cake = e.target.checked; renderReceipt(); });
 
-const routeText = (o) => `${o.pickups.map(nameOf).join(' + ')} ke ${o.drops.map(nameOf).join(' + ')}`;
+// Nama tempat ikut disimpan di order, supaya catatan tetap terbaca walau tempatnya dihapus.
+const stopNames = (o, kind) => o.names?.[kind] ?? o[kind].map(nameOf);
+const routeText = (o) => `${stopNames(o, 'pickups').join(' + ')} ke ${stopNames(o, 'drops').join(' + ')}`;
 $('order').addEventListener('submit', (e) => {
   e.preventDefault();
   const q = quote(state.order, state.rules);
@@ -209,7 +283,9 @@ $('order').addEventListener('submit', (e) => {
   const deal = q.nego ? Number($('deal').value) : 0;
   const total = deal > 0 ? deal : q.total;
   if (total == null) { $('deal').focus(); toast('Isi harga setelah nego dulu.'); return; }
-  const saved = store.saveOrders([{ id: Date.now(), at: new Date().toISOString(), ...structuredClone(state.order), courier: $('courier').value.trim(), note: $('note').value.trim(), total }, ...store.orders()]);
+  const saved = store.saveOrders([{ id: Date.now(), at: new Date().toISOString(), ...structuredClone(state.order),
+    ...([...state.order.pickups, ...state.order.drops].some((id) => PLACES.has(id)) ? { names: { pickups: stopNames(state.order, 'pickups'), drops: stopNames(state.order, 'drops') } } : {}),
+    courier: $('courier').value.trim(), note: $('note').value.trim(), total }, ...store.orders()]);
   if (!saved) { toast('Order tidak tersimpan. Penyimpanan browser penuh atau diblokir.'); return; }
   state.order = blankOrder(); $('note').value = ''; $('deal').value = '';
   setOrigin('kota'); renderOrder(); renderOrders(); go('catatan'); toast('Order disimpan');
@@ -243,7 +319,7 @@ function download(name, text, type) {
 }
 $('csv').addEventListener('click', () => {
   const safe = (v) => { const s = String(v ?? ''); return `"${(/^[=+\-@\t\r]/.test(s) ? "'" + s : s).replaceAll('"', '""')}"`; };
-  const rows = store.orders().map((o) => [new Date(o.at).toLocaleString('sv-SE'), o.pickups.map(nameOf).join(' + '), o.drops.map(nameOf).join(' + '), o.waitMinutes, o.cake ? 'ya' : 'tidak', (o.up ?? 0) * 1000, o.courier, o.note, o.total * 1000]);
+  const rows = store.orders().map((o) => [new Date(o.at).toLocaleString('sv-SE'), stopNames(o, 'pickups').join(' + '), stopNames(o, 'drops').join(' + '), o.waitMinutes, o.cake ? 'ya' : 'tidak', (o.up ?? 0) * 1000, o.courier, o.note, o.total * 1000]);
   download('catatan-kurir-ajaa.csv', '\ufeff' + [['Waktu', 'Jemput', 'Antar', 'Tunggu (menit)', 'Kue', 'Up ongkir', 'Kurir', 'Keterangan', 'Total'], ...rows].map((r) => r.map(safe).join(',')).join('\r\n'), 'text/csv');
 });
 
@@ -292,6 +368,7 @@ $('find').addEventListener('submit', (e) => {
   const spot = readPlace($('find-text')); if (!spot) return;
   zoneMap.setPin(spot.lat, spot.lng);
   const zone = zoneMap.zoneAt(spot.lat, spot.lng);
+  $('add-spot').value = $('find-text').value;
   if (zone) selectZone(zone.id); else toast('Lokasi itu di luar semua zona.');
 });
 $('place-zone').addEventListener('submit', (e) => {
@@ -305,11 +382,12 @@ $('place-zone').addEventListener('submit', (e) => {
 $('zones-export').addEventListener('click', () => download('posisi-zona.json', JSON.stringify(placedZones(), null, 2), 'application/json'));
 $('zones-reset').addEventListener('click', () => {
   if (!confirm('Kembalikan semua titik zona ke posisi awal?')) return;
-  store.savePositions({}); zoneMap.setZones(placedZones()); if (state.editing) zoneMap.edit(true); renderApprox(); renderHere();
+  store.savePositions({}); zoneMap.setZones(placedZones()); loadPlaces(); if (state.editing) zoneMap.edit(true); renderApprox(); renderHere();
 });
 
 options($('origin'), 'kota');
 options($('place-id'), 'paccana'); $('place-id').querySelector('[value=kota]').remove();
+options($('add-zone'), '', 'Otomatis dari koordinat');
 navigator.storage?.persist?.().catch(() => {}); // minta browser tidak membersihkan catatan
-zoneMap.setZones(placedZones());
+zoneMap.setZones(placedZones()); loadPlaces();
 setOrigin('kota'); renderOrder(); renderOrders(); renderTariffs(); fillRules(); renderApprox(); go('peta');

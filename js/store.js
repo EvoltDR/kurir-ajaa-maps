@@ -19,4 +19,6 @@ export const store = {
   saveRules: (v) => write('rules', v),
   positions: () => read('positions', {}),
   savePositions: (v) => write('positions', v),
+  places: () => read('places', []),
+  savePlaces: (v) => write('places', v),
 };

@@ -20,8 +20,24 @@ for (const row of TARIFFS) {
 
 const roundEven = (n) => (n % 2 ? n + 1 : n);
 
+/** Tempat di dalam zona: id -> { zone, fare }. fare = ongkir khusus dari kota, kosong berarti ikut zona. */
+export const PLACES = new Map();
+
+function placeFare(from, to, rules) {
+  const a = PLACES.get(from), b = PLACES.get(to), za = a ? a.zone : from, zb = b ? b.zone : to;
+  const inZone = { price: rules.inZone, nego: false, source: 'dalam-zona' };
+  if (from === to) return inZone;
+  if (a?.fare == null && b?.fare == null) return za && zb ? baseFare(za, zb, rules) : { price: null, nego: true, source: 'perkiraan' };
+  if (za && za === zb && za !== 'kota') return inZone;
+  if (za === 'kota' && a?.fare == null) return { price: b.fare, nego: false, source: 'khusus' };
+  if (zb === 'kota' && b?.fare == null) return { price: a.fare, nego: false, source: 'khusus' };
+  const city = (p, z) => (p?.fare != null ? { price: p.fare, nego: false } : cityFare(z, rules));
+  return estimate(city(a, za), city(b, zb), rules);
+}
+
 /** Ongkir dasar satu rute. price null berarti harus dinego. */
 export function baseFare(from, to, rules = DEFAULT_RULES) {
+  if (PLACES.has(from) || PLACES.has(to)) return placeFare(from, to, rules);
   const direct = index.get(`${from}>${to}`);
   if (direct) return { price: direct.price, nego: direct.nego, source: 'tabel', row: direct };
   if (from === to) return { price: rules.inZone, nego: false, source: 'dalam-zona' };
@@ -29,9 +45,12 @@ export function baseFare(from, to, rules = DEFAULT_RULES) {
   if (back) return { price: back.price, nego: back.nego, source: 'balik', row: back };
   if (GALUNG.has(from) && GALUNG.has(to)) return { price: rules.inZone, nego: false, source: 'perkiraan' };
 
+  return estimate(cityFare(from, rules), cityFare(to, rules), rules);
+}
+
+function estimate(a, b, rules) {
   // Cara admin: 8 + 8 = 11, dibulatkan jadi 12. Artinya dua ongkir dari kota
   // dijumlahkan lalu dikurangi ongkir dalam kota (5), hasil ganjil naik ke genap.
-  const a = cityFare(from, rules), b = cityFare(to, rules);
   const nego = a.nego || b.nego;
   if (a.price == null || b.price == null) return { price: null, nego: true, source: 'perkiraan' };
   return { price: roundEven(a.price + b.price - rules.inZone), nego, source: 'perkiraan' };

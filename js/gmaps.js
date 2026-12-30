@@ -2,6 +2,8 @@
 const at = (z) => `${z.lat},${z.lng}`;
 export const placeUrl = (z) => 'https://www.google.com/maps/search/?' + new URLSearchParams({ api: '1', query: at(z) });
 
+export const searchUrl = (text) => 'https://www.google.com/maps/search/?' + new URLSearchParams({ api: '1', query: text });
+
 /** Rute melewati semua titik sesuai urutan. */
 export function routeUrl(points) {
   const q = new URLSearchParams({ api: '1', origin: at(points[0]), destination: at(points.at(-1)) });

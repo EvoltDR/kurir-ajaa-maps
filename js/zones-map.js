@@ -63,16 +63,16 @@ const inRing = (x, y, r) => {
   return c;
 };
 
-export function createZoneMap(el, { onSelect, onMove }) {
+export function createZoneMap(el, { onSelect, onMove, onPlace }) {
   const map = L.map(el, { zoomControl: false, minZoom: 11 }).setView([-3.537, 118.97], 13);
   L.control.zoom({ position: 'topright' }).addTo(map);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, <a href="https://www.geonames.org/">GeoNames</a>',
+    maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, <a href="https://www.geonames.org/">GeoNames</a>, <a href="https://docs.overturemaps.org/attribution/">Overture Maps</a>',
   }).addTo(map);
   const shapes = L.layerGroup().addTo(map), labels = L.layerGroup().addTo(map), handles = L.layerGroup().addTo(map);
   map.createPane('dots').style.zIndex = 450;
   const dots = L.layerGroup().addTo(map);
-  let zones = [], cells = [], origin = 'kota', rules, selected = null, editing = false, polys = new Map();
+  let zones = [], cells = [], custom = [], origin = 'kota', home = 'kota', rules, selected = null, editing = false, polys = new Map();
 
   const style = (id) => {
     const b = band(baseFare(origin, id, rules)), on = id === selected;
@@ -85,11 +85,11 @@ export function createZoneMap(el, { onSelect, onMove }) {
     if (editing) return;
     const zoom = map.getZoom(), size = map.getSize(), taken = [];
     const free = (r) => !taken.some((t) => r[0] < t[2] && r[2] > t[0] && r[1] < t[3] && r[3] > t[1]);
-    const spots = zones.flatMap(placesOf).sort((p, q) => rank(q) - rank(p));
+    const spots = [...zones.flatMap(placesOf), ...custom].sort((p, q) => rank(q) - rank(p));
     for (const s of spots) {
       const z = s.zone, { x, y } = map.latLngToContainerPoint([s.lat, s.lng]);
       if (x < -60 || y < -60 || x > size.x + 60 || y > size.y + 60) continue;
-      const start = z.id === origin, long = s.label.length * 6.6;
+      const start = z.id === home, long = s.label.length * 6.6;
       const w = Math.min(112, long) / 2 + 3, h = Math.ceil(long / 104) * 14 + (s.main ? 22 : 0) + 2;
       const price = s.main ? (start ? 'Jemput' : short(baseFare(origin, z.id, rules))) : '';
       const tries = [];
@@ -111,8 +111,12 @@ export function createZoneMap(el, { onSelect, onMove }) {
       L.circleMarker([s.lat, s.lng], { pane: 'dots', radius: s.main ? 5 : 4, weight: 2, color: '#fff', fillColor: s.zone.ok ? '#0B343B' : '#F0603F', fillOpacity: 1 })
         .on('click', () => !editing && onSelect(s.zone.id)).addTo(dots);
     }
+    for (const s of custom) {
+      L.circleMarker([s.lat, s.lng], { pane: 'dots', radius: 6, weight: 2, color: '#0B343B', fillColor: '#FFD166', fillOpacity: 1 })
+        .on('click', () => !editing && onPlace(s.id)).addTo(dots);
+    }
   }
-  const rank = ({ zone: z, main }) => (z.id === selected ? 6 : z.id === origin ? 5 : z.ok ? 2 : 1) - (main ? 0 : 3);
+  const rank = ({ zone: z, main, saved }) => (z.id === selected ? 6 : z.id === home ? 5 : z.ok ? 2 : 1) - (main ? 0 : 3) + (saved ? 1.5 : 0);
 
   function rebuild() {
     cells = buildCells(zones);
@@ -137,7 +141,9 @@ export function createZoneMap(el, { onSelect, onMove }) {
   return {
     map,
     setZones(v) { zones = v; rebuild(); },
-    setOrigin(id, r) { origin = id; rules = r; restyle(); },
+    setOrigin(id, r, zone = id) { origin = id; rules = r; home = zone; restyle(); },
+    /** Tempat simpanan pengguna: { id, label, lat, lng, zone }. */
+    setPlaces(v) { custom = v.map((p) => ({ ...p, zone: p.zone ?? { id: null, ok: true }, main: false, saved: true })); drawDots(); drawLabels(); },
     select(id, fly) {
       selected = id; restyle();
       const z = zones.find((q) => q.id === id);

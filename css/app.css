@@ -98,8 +98,11 @@ details .actions, details p { margin: 6px 0 12px; }
 .places { flex-shrink: 0; list-style: none; margin: 0; padding: 0; background: #fff; border-radius: 6px; max-height: 46vh; overflow-y: auto; }
 .places li + li { border-top: 1px solid var(--line); }
 .places li.hint { padding: 12px; }
-.places button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 8px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.places button:hover { background: var(--foam); }
+.places li.hint p { margin: 0 0 8px; }
+
+#add-form { display: grid; gap: 12px; }
+.places li:not(.hint) button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 8px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.places li:not(.hint) button:hover { background: var(--foam); }
 .places small { display: block; font-size: 13px; opacity: .75; }
 [aria-expanded=true].plain { background: var(--deep); color: #fff; }
 .fare.is-bawah { translate: -50% 6px; }

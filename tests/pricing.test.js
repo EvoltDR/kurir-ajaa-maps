@@ -72,3 +72,15 @@ test('Galung zona 7K dari kota, Baruga 10K', () => {
   }
   assert.equal(baseFare('kota', 'baruga').price, 10);
 });
+
+test('tempat ikut ongkir zonanya, atau memakai ongkir khusus', async () => {
+  const { PLACES, baseFare: fare, quote: q, DEFAULT_RULES: r } = await import('../js/pricing.js');
+  PLACES.set('p:1', { zone: 'adzalina', fare: null }); PLACES.set('p:2', { zone: 'adzalina', fare: 9 }); PLACES.set('p:3', { zone: null, fare: null });
+  assert.deepEqual(fare('kota', 'p:1', r), fare('kota', 'adzalina', r));
+  assert.deepEqual(fare('lutang', 'p:1', r), fare('lutang', 'adzalina', r));
+  assert.equal(fare('kota', 'p:2', r).price, 9); assert.equal(fare('p:2', 'kota', r).price, 9);
+  assert.equal(fare('p:1', 'p:2', r).price, 5);
+  assert.equal(fare('kota', 'p:3', r).price, null);
+  assert.equal(q({ pickups: ['kota'], drops: ['p:2'], up: 2 }, r).total, 11);
+  PLACES.clear();
+});
