@@ -53,7 +53,7 @@ export const ZONES = [
   z('petoosang', 'Petoosang', -3.4154, 119.0023, true),
   z('masannang', 'Griya Cahaya Masannang', -3.5343, 118.9787, true),
   z('simullu', 'Simullu', -3.5183, 118.9608, true),
-  z('baruga', 'Baruga', -3.5097, 118.9497, true),
+  z('baruga', 'Baruga', -3.5097, 118.9497, true, [[-3.5133, 118.9470], [-3.5125, 118.9605], [-3.5160, 118.9690]]),
   z('segeri', 'Segeri', -3.4978, 118.9600, true),
   z('raja-bunga', 'Wisata Puncak Raja Bunga', -3.5048, 118.9574, true),
   z('tande', 'Kantor Kelurahan Tande', -3.5091, 118.9756, true),

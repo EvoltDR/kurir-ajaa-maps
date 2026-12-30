@@ -7,8 +7,8 @@ export const DEFAULT_RULES = {
   cakeFee: 2,
 };
 
-// Belum ada barisnya dari KOTA di tabel, jadi dianggap bagian dalam kota.
-const INNER = new Set(['kota', 'galung-selatan', 'galung-barat', 'galung-utara']);
+// Antar bagian Galung belum ada barisnya di tabel, jadi dihitung dalam satu zona.
+const GALUNG = new Set(['galung-selatan', 'galung-barat', 'galung-utara']);
 
 const index = new Map();
 for (const row of TARIFFS) {
@@ -27,7 +27,7 @@ export function baseFare(from, to, rules = DEFAULT_RULES) {
   if (from === to) return { price: rules.inZone, nego: false, source: 'dalam-zona' };
   const back = index.get(`${to}>${from}`);
   if (back) return { price: back.price, nego: back.nego, source: 'balik', row: back };
-  if (INNER.has(from) && INNER.has(to)) return { price: rules.inZone, nego: false, source: 'perkiraan' };
+  if (GALUNG.has(from) && GALUNG.has(to)) return { price: rules.inZone, nego: false, source: 'perkiraan' };
 
   // Cara admin: 8 + 8 = 11, dibulatkan jadi 12. Artinya dua ongkir dari kota
   // dijumlahkan lalu dikurangi ongkir dalam kota (5), hasil ganjil naik ke genap.
@@ -38,7 +38,7 @@ export function baseFare(from, to, rules = DEFAULT_RULES) {
 }
 
 function cityFare(id, rules) {
-  if (INNER.has(id)) return { price: rules.inZone, nego: false };
+  if (id === 'kota') return { price: rules.inZone, nego: false };
   const row = index.get(`kota>${id}`);
   return row ? { price: row.price, nego: row.nego } : { price: null, nego: true };
 }

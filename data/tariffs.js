@@ -92,6 +92,10 @@ const rest = [
   [114, 'TALUMUNG/MALOGA', 'GALUNG TENGAH/UTARA', 12, TM, GU],
   [115, 'KOTA', 'GPL', 8, K, ['gpl']],
   [116, 'KOTA', 'BTN. ADZALINA', 7, K, ['adzalina']],
+  // Tidak ada di tabel asli; ditambahkan sesuai arahan pengelola: Galung masuk zona 7K.
+  [117, 'KOTA', 'GALUNG SELATAN/SD TINGKAT', 7, K, GS],
+  [118, 'KOTA', 'GALUNG TENGAH/BARAT', 7, K, GB],
+  [119, 'KOTA', 'GALUNG TENGAH/UTARA', 7, K, GU],
 ];
 
 // Kepanjangan singkatan, mengikuti nama di Google Maps bila ada.

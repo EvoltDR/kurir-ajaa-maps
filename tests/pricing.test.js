@@ -32,8 +32,8 @@ test('baris Lutang menang atas TLM/MLG/LTG', () => {
   assert.equal(baseFare('lutang', 'camba').price, 12);
   assert.equal(baseFare('talumung', 'camba').price, 13);
 });
-test('data lengkap: 117 baris, id valid, tidak ada harga bertabrakan', () => {
-  assert.equal(TARIFFS.length, 117); // nomor 62 dipakai dua kali di tabel asli
+test('data lengkap: 120 baris, id valid, tidak ada harga bertabrakan', () => {
+  assert.equal(TARIFFS.length, 120); // nomor 62 dipakai dua kali di tabel asli
   const ids = new Set(ZONES.map((z) => z.id));
   assert.equal(ids.size, ZONES.length);
   const seen = new Map();
@@ -63,4 +63,12 @@ test('tabel tarif tampil dengan nama lengkap, singkatan tetap bisa dicari', () =
     assert.ok(!/\b(PER\.|TLM|MLG|LTG|TNP|DTG\d|DETENG\d|PASGAR|GPL|GL\.|DISBUDPAR|PARANG2)/i.test(text), `${t.no}: ${text}`);
   }
   assert.ok(TARIFFS.some((t) => t.asli.includes('GPL') && t.to === 'Griya Pesona Lembang'));
+});
+
+test('Galung zona 7K dari kota, Baruga 10K', () => {
+  for (const g of ['galung-selatan', 'galung-barat', 'galung-utara']) {
+    assert.equal(baseFare('kota', g).price, 7);
+    assert.equal(baseFare(g, 'kota').price, 7);
+  }
+  assert.equal(baseFare('kota', 'baruga').price, 10);
 });
