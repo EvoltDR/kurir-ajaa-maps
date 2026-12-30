@@ -1,12 +1,15 @@
 // Disalin dari tabel "ONGKIR BARU 2026". Harga dalam ribuan rupiah.
+// Teks di tabel ditulis seperti aslinya; yang tampil adalah nama resminya (lihat RESMI di bawah).
 // [no, teks jemput, teks antar, harga, zona jemput, zona antar, opsi]
 // opsi: nego = harga harus dinego, check = perlu dicek admin,
 //       skip = zona jemput yang memakai baris lain karena angkanya bertabrakan.
+import { ZONES } from './zones.js';
+
 const K = ['kota'], RANGAS = ['rangas-pertamina', 'rangas', 'lpmp'];
 const GS = ['galung-selatan'], GB = ['galung-barat'], GU = ['galung-utara'];
 const AL = ['al-ikhlas', 'tanampali'], TML = ['talumung', 'maloga', 'lutang'], TM = ['talumung', 'maloga'];
 const CAMBA = ['camba'], PUP = ['kantor-pu', 'passarang'], PSP = ['kantor-pu', 'stain', 'passarang'];
-const LUT = 'LTG bertabrakan dengan baris LUTANG; Lutang memakai baris LUTANG';
+const LUT = 'Khusus Lutang, yang dipakai harga di baris Lutang sendiri';
 
 const kota = [
   ['LEMBANG', 7, 'lembang'], ['PER. PULLAEWA', 8, 'pullaewa'], ['PER. TALUMUNG', 8, 'talumung'],
@@ -52,7 +55,7 @@ const rest = [
   [77, 'RANGAS', 'GALUNG SELATAN/SD TINGKAT', 12, RANGAS, GS],
   [78, 'RANGAS', 'SIMULLU/BARUGA', 15, RANGAS, ['simullu', 'baruga']],
   [79, 'LUTANG', 'RANGAS PERTAMINA', 13, ['lutang'], ['rangas-pertamina']],
-  [80, 'LUTANG', 'DETENG2/DISBUDPAR', 10, ['lutang'], [], { check: 'Deteng2 juga ada di baris 102 seharga 12K; yang dipakai 12K' }],
+  [80, 'LUTANG', 'DETENG2/DISBUDPAR', 10, ['lutang'], [], { check: 'Deteng-Deteng juga ada di baris Lutang ke Camba seharga 12K; yang dipakai 12K' }],
   [81, 'LUTANG', 'GALUNG SELATAN/SD TINGKAT', 10, ['lutang'], GS],
   [82, 'TINAMBUNG', 'CAMBA/DETENG2', 15, ['tinambung'], CAMBA],
   [83, 'TINAMBUNG', 'PASSARANG/PERTAMINA', 20, ['tinambung'], ['passarang', 'rangas-pertamina']],
@@ -85,11 +88,33 @@ const rest = [
   [110, 'RANGAS', 'GALUNG TENGAH/UTARA', 14, RANGAS, GU],
   [111, 'LUTANG', 'GALUNG TENGAH/UTARA', 12, ['lutang'], GU],
   [112, 'TINAMBUNG', 'GALUNG TENGAH/UTARA', 15, ['tinambung'], GU],
-  [113, 'AL/TNP/PL', 'GALUNG TENGAH/UTARA', 13, [...AL, 'pullaewa'], GU, { check: 'PL bisa Pullaewa atau Lembang Permai; yang dipakai Pullaewa' }],
+  [113, 'AL/TNP/PL', 'GALUNG TENGAH/UTARA', 13, [...AL, 'pullaewa'], GU, { check: 'Di tabel asli tertulis PL, bisa Pullaewa atau Lembang Permai; yang dipakai Pullaewa' }],
   [114, 'TALUMUNG/MALOGA', 'GALUNG TENGAH/UTARA', 12, TM, GU],
   [115, 'KOTA', 'GPL', 8, K, ['gpl']],
   [116, 'KOTA', 'BTN. ADZALINA', 7, K, ['adzalina']],
 ];
 
-export const TARIFFS = [...kota, ...rest].map(([no, from, to, price, fromIds, toIds, o = {}]) =>
-  ({ no, from, to, price, fromIds, toIds, nego: false, check: '', skip: [], ...o }));
+// Kepanjangan singkatan, mengikuti nama di Google Maps bila ada.
+const zone = Object.fromEntries(ZONES.map((z) => [z.id, z.name]));
+const CAMBA_DD = 'Camba / Deteng-Deteng', GALUNG_SD = 'Galung Selatan / SD Tingkat', PU = zone['kantor-pu'];
+const RANGAS_LPMP = 'Rangas / LPMP Sulawesi Barat', AL_TNP = `${zone['al-ikhlas']} / ${zone.tanampali}`;
+const RESMI = {
+  'KOTA': 'Kota', 'LEMBANG': 'Lembang', 'RANGAS': 'Rangas', 'TINAMBUNG': 'Tinambung', 'SIMULLU': 'Simullu', 'BARUGA': 'Baruga',
+  'BTN LEPPE': 'Kompleks BTN Leppe', 'LUTANG': zone.lutang, 'GAROGO': 'Garo\'go',
+  'CAMBA/DTG2': CAMBA_DD, 'CAMBA/DTG3': CAMBA_DD, 'CAMBA/DTG4': CAMBA_DD, 'CAMBA/DETENG2': CAMBA_DD, 'CAMBA/DETENG2/BLK': zone.camba,
+  'AL IKHLAS/TNP': AL_TNP, 'AL/TNP/PL': `${AL_TNP} / ${zone.pullaewa}`,
+  'TLM/MLG/LTG': `${zone.talumung} / ${zone.maloga} / ${zone.lutang}`, 'TALUMUNG/MALOGA': `${zone.talumung} / ${zone.maloga}`,
+  'GALUNG SELATAN': 'Galung Selatan', 'GALUNG SELATAN/SD TINGKAT': GALUNG_SD,
+  'GALUNG TENGAH/BARAT': zone['galung-barat'], 'GALUNG TENGAH/UTARA': zone['galung-utara'],
+  'PU/STAIN/PASSARANG': `${PU} / STAIN Majene / Passarang`, 'PU/PASSARANG/STAIN': `${PU} / Passarang / STAIN Majene`,
+  'PASSARANG/KANTOR PU': `Passarang / ${PU}`, 'PASSARANG/PU': `Passarang / ${PU}`,
+  'RANGAS/LPMP': RANGAS_LPMP, 'RANGAS PERTAMINA': zone['rangas-pertamina'], 'PASSARANG/PERTAMINA': `Passarang / ${zone['rangas-pertamina']}`,
+  'SIMULLU/BARUGA': 'Simullu / Baruga', 'DETENG2/DISBUDPAR': 'Deteng-Deteng / Dinas Kebudayaan dan Pariwisata Kab. Majene',
+  'PASGAR/GARO\'GO': 'Pasar Garo\'go / Garo\'go', 'PASGAR/GARO\'GO/RS PARKIRAN': `Pasar Garo'go / Garo'go / ${zone['rumah-sakit']}`,
+};
+
+// asli = teks singkatan dari tabel, tetap bisa dicari.
+export const TARIFFS = [...kota, ...rest].map(([no, from, to, price, fromIds, toIds, o = {}]) => ({
+  no, from: RESMI[from] ?? from, to: fromIds === K ? zone[toIds[0]] : RESMI[to] ?? to, asli: `${from} ${to}`,
+  price, fromIds, toIds, nego: false, check: '', skip: [], ...o,
+}));

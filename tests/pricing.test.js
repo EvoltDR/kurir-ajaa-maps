@@ -56,3 +56,11 @@ test('up ongkir manual ditambahkan ke total, order lama tanpa up tetap sama', ()
 test('BTN Adzalina 7K dari kota', () => {
   assert.equal(quote({ pickups: ['kota'], drops: ['adzalina'] }).total, 7);
 });
+
+test('tabel tarif tampil dengan nama lengkap, singkatan tetap bisa dicari', () => {
+  for (const t of TARIFFS) for (const text of [t.from, t.to]) {
+    assert.ok(text && text !== text.toUpperCase(), `${t.no}: ${text}`);
+    assert.ok(!/\b(PER\.|TLM|MLG|LTG|TNP|DTG\d|DETENG\d|PASGAR|GPL|GL\.|DISBUDPAR|PARANG2)/i.test(text), `${t.no}: ${text}`);
+  }
+  assert.ok(TARIFFS.some((t) => t.asli.includes('GPL') && t.to === 'Griya Pesona Lembang'));
+});

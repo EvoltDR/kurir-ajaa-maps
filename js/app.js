@@ -221,7 +221,7 @@ $('csv').addEventListener('click', () => {
 const soft = (t) => t.replace(/[\/,]/g, '$&\u200b');
 function renderTariffs() {
   const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean);
-  const hits = TARIFFS.filter((r) => { const t = `${r.from} ${r.to}`.toLowerCase(); return words.every((w) => t.includes(w)); });
+  const hits = TARIFFS.filter((r) => { const t = `${r.from} ${r.to} ${r.asli}`.toLowerCase(); return words.every((w) => t.includes(w)); });
   $('tariffs').replaceChildren(hits.length ? el('table', {}, el('thead', {}, el('tr', {}, ...['Jemput', 'Antar', 'Ongkir'].map((t) => el('th', { textContent: t })))),
     el('tbody', {}, ...hits.map((r) => el('tr', {}, el('td', { textContent: soft(r.from) }),
       el('td', {}, soft(r.to), ...(r.check ? [el('small', { textContent: `Cek: ${r.check}` })] : [])),
