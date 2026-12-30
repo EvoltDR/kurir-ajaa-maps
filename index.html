@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="css/app.css?v=5">
+<link rel="stylesheet" href="css/app.css?v=6">
 </head>
 <body data-view="peta">
 <div id="map" aria-label="Peta zona ongkir"></div>
@@ -37,6 +37,11 @@
   </nav>
 
   <section class="view" data-panel="peta">
+    <div class="paste">
+      <label class="field"><span>Cari lokasi</span><input id="place-search" type="search" autocomplete="off" placeholder="Contoh: Bukku, Lutang, STAIN"></label>
+      <button class="plain" type="button" id="place-all" aria-expanded="false" aria-controls="place-list">Semua</button>
+    </div>
+    <ul id="place-list" class="places" hidden></ul>
     <label class="field"><span>Ongkir dari</span><select id="origin"></select></label>
     <div class="legend" id="legend"></div>
     <div id="here" class="here" hidden></div>
@@ -117,10 +122,10 @@
 <div id="toast" role="status"></div>
 
 <!-- Naikkan angka v setiap rilis supaya HP tidak mencampur file lama dan baru. -->
-<script type="importmap">{"imports":{"./js/pricing.js":"./js/pricing.js?v=5","./js/store.js":"./js/store.js?v=5","./js/gmaps.js":"./js/gmaps.js?v=5","./js/zones-map.js":"./js/zones-map.js?v=5","./data/zones.js":"./data/zones.js?v=5","./data/tariffs.js":"./data/tariffs.js?v=5","./data/land.js":"./data/land.js?v=5"}}</script>
+<script type="importmap">{"imports":{"./js/pricing.js":"./js/pricing.js?v=6","./js/store.js":"./js/store.js?v=6","./js/gmaps.js":"./js/gmaps.js?v=6","./js/zones-map.js":"./js/zones-map.js?v=6","./data/zones.js":"./data/zones.js?v=6","./data/tariffs.js":"./data/tariffs.js?v=6","./data/land.js":"./data/land.js?v=6"}}</script>
 <script src="vendor/leaflet.js"></script>
 <script src="vendor/d3-delaunay.min.js"></script>
 <script src="vendor/polygon-clipping.min.js"></script>
-<script type="module" src="js/app.js?v=5"></script>
+<script type="module" src="js/app.js?v=6"></script>
 </body>
 </html>

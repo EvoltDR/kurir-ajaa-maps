@@ -1,4 +1,4 @@
-import { ZONES } from '../data/zones.js';
+import { ZONES, placesOf } from '../data/zones.js';
 import { placeUrl, routeUrl, parsePlace, isShortLink } from './gmaps.js';
 import { TARIFFS } from '../data/tariffs.js';
 import { DEFAULT_RULES, baseFare, quote, rupiah, short } from './pricing.js';
@@ -6,8 +6,8 @@ import { store } from './store.js';
 import { createZoneMap, LEGEND } from './zones-map.js';
 
 const $ = (id) => document.getElementById(id);
-if (!$('up')) { // halaman lama dari cache bertemu kode baru
-  if (!sessionStorage.getItem('ka-reload')) { sessionStorage.setItem('ka-reload', '1'); location.reload(); }
+if (!$('place-search')) { // halaman lama dari cache bertemu kode baru
+  if (!sessionStorage.getItem('ka-reload-6')) { sessionStorage.setItem('ka-reload-6', '1'); location.reload(); }
   throw new Error('Halaman lama, memuat ulang');
 }
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -58,7 +58,7 @@ function options(select, value, empty) {
   select.value = value;
 }
 function selectZone(id, fly) { state.selected = id; zoneMap.select(id, fly); renderZone(); }
-function setOrigin(id) { state.origin = id; $('origin').value = id; zoneMap.setOrigin(id, state.rules); renderZone(); renderHere(); }
+function setOrigin(id) { state.origin = id; $('origin').value = id; zoneMap.setOrigin(id, state.rules); renderZone(); renderHere(); renderPlaces(); }
 $('origin').addEventListener('change', (e) => setOrigin(e.target.value));
 
 const mapsLink = (href, text) => el('a', { className: 'plain', href, target: '_blank', rel: 'noopener', textContent: text });
@@ -79,6 +79,37 @@ function renderZone() {
     mapsLink(placeUrl(zone), 'Buka di Google Maps')));
   box.replaceChildren(...kids);
 }
+/* ---------- Cari lokasi ---------- */
+// Singkatan lama ikut dicari, supaya yang terbiasa mengetik "GPL" tetap ketemu.
+const ALIAS = { talumung: 'TLM', maloga: 'MLG', lutang: 'LTG', tanampali: 'TNP', camba: 'DTG DETENG DISBUDPAR', 'rumah-sakit': 'RS' };
+for (const t of TARIFFS) if (t.fromIds[0] === 'kota') ALIAS[t.toIds[0]] = `${ALIAS[t.toIds[0]] ?? ''} ${t.asli.replace(/^KOTA /, '')}`;
+function renderPlaces() {
+  const words = $('place-search').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const all = $('place-all').getAttribute('aria-expanded') === 'true', list = $('place-list');
+  list.hidden = !all && !words.length;
+  document.body.classList.toggle('searching', !list.hidden);
+  if (list.hidden) { list.replaceChildren(); return; }
+  const hits = placedZones().flatMap(placesOf).filter((p) => {
+    const t = `${p.name} ${p.main ? ALIAS[p.zone.id] ?? '' : ''}`.toLowerCase();
+    return words.every((w) => t.includes(w));
+  }).sort((a, b) => a.name.localeCompare(b.name, 'id'));
+  list.replaceChildren(...(hits.length ? hits.map((p) => {
+    const fare = baseFare(state.origin, p.zone.id, state.rules);
+    const note = !p.main ? `Masuk zona ${p.zone.name}` : p.zone.ok ? '' : 'Letak masih perkiraan';
+    return el('li', {}, el('button', { type: 'button', onclick: () => showPlace(p) },
+      el('span', {}, p.name, ...(note ? [el('small', { textContent: note })] : [])), el('b', { textContent: short(fare) })));
+  }) : [el('li', { className: 'hint', textContent: 'Lokasi tidak ditemukan. Coba nama lain.' })]));
+}
+function showPlace(p) {
+  $('place-search').value = ''; $('place-all').setAttribute('aria-expanded', 'false'); renderPlaces();
+  selectZone(p.zone.id); zoneMap.focus(p.lat, p.lng);
+  $('place-search').blur(); $('place-search').closest('.view').scrollTop = 0;
+}
+$('place-search').addEventListener('input', renderPlaces);
+$('place-all').addEventListener('click', () => {
+  $('place-all').setAttribute('aria-expanded', String($('place-all').getAttribute('aria-expanded') !== 'true')); renderPlaces();
+});
+
 function putStop(kind, id) {
   const list = state.order[kind];
   if (kind === 'pickups') { list[0] = id; setOrigin(id); }

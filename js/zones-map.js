@@ -1,5 +1,5 @@
 import { LAND } from '../data/land.js';
-import { CITY } from '../data/zones.js';
+import { CITY, placesOf } from '../data/zones.js';
 import { baseFare, short } from './pricing.js';
 
 const BANDS = [
@@ -20,6 +20,18 @@ const circle = (z, km) => {
   })]];
 };
 
+// polygon-clipping bisa gagal pada garis yang nyaris berimpit. Koordinat dibulatkan (sekitar 10 cm) supaya jarang terjadi,
+// dan bila tetap gagal dipakai bentuk cadangan supaya peta tidak kosong.
+const snap = (ring) => ring.map(([x, y]) => [+x.toFixed(6), +y.toFixed(6)]);
+const clip = (op, fallback, ...shapes) => { try { return polygonClipping[op](...shapes); } catch { return fallback; } };
+
+// Pemotongan itu berat, jadi dilewati bila garis batasnya tidak menyentuh kotak wilayah.
+const boxOf = (ring) => [Math.min(...ring.map((p) => p[0])), Math.min(...ring.map((p) => p[1])), Math.max(...ring.map((p) => p[0])), Math.max(...ring.map((p) => p[1]))];
+const touches = (line, b) => line.some((p, i) => {
+  const q = line[(i + 1) % line.length];
+  return Math.max(p[0], q[0]) >= b[0] && Math.min(p[0], q[0]) <= b[2] && Math.max(p[1], q[1]) >= b[1] && Math.min(p[1], q[1]) <= b[3];
+});
+
 /** Kota memakai batasnya sendiri. Tempat lain ikut zona dengan titik terdekat, dipotong garis pantai dan jarak maksimum. */
 export function buildCells(zones, maxKm = 1.3) {
   const seeds = zones.flatMap((z) => (z.id === 'kota' ? [] : [z, ...z.more.map(([lat, lng]) => ({ lat, lng }))].map((p) => ({ ...p, zone: z.id }))));
@@ -28,13 +40,19 @@ export function buildCells(zones, maxKm = 1.3) {
   seeds.forEach((s, i) => {
     const cell = vor.cellPolygon(i);
     if (!cell) return;
-    const shape = polygonClipping.intersection([cell.map(([x, y]) => [x / KX, y])], circle(s, maxKm)[0], [LAND]);
+    const ring = snap(cell.map(([x, y]) => [x / KX, y])), round = snap(circle(s, maxKm)[0][0]);
+    const near = clip('intersection', [[ring]], [ring], [round]);
+    if (!near.length) return;
+    const inland = !touches(LAND, boxOf(near[0][0])) && inRing(s.lng, s.lat, LAND);
+    const shape = inland ? near : clip('intersection', near, near, [LAND]);
     if (shape.length) parts.set(s.zone, [...(parts.get(s.zone) ?? []), shape]);
   });
   return zones.map((z) => {
-    if (z.id === 'kota') return polygonClipping.intersection([CITY], [LAND]);
+    if (z.id === 'kota') return clip('intersection', [[CITY]], [CITY], [LAND]);
     const own = parts.get(z.id);
-    return own ? polygonClipping.difference(polygonClipping.union(...own), [CITY]) : [];
+    if (!own) return [];
+    const outside = own.map((shape) => (shape.some((poly) => touches(CITY, boxOf(poly[0]))) ? clip('difference', shape, shape, [CITY]) : shape)).filter((shape) => shape.length);
+    return outside.length > 1 ? clip('union', outside.flat(), ...outside) : outside.flat();
   });
 }
 
@@ -52,6 +70,8 @@ export function createZoneMap(el, { onSelect, onMove }) {
     maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, <a href="https://www.geonames.org/">GeoNames</a>',
   }).addTo(map);
   const shapes = L.layerGroup().addTo(map), labels = L.layerGroup().addTo(map), handles = L.layerGroup().addTo(map);
+  map.createPane('dots').style.zIndex = 450;
+  const dots = L.layerGroup().addTo(map);
   let zones = [], cells = [], origin = 'kota', rules, selected = null, editing = false, polys = new Map();
 
   const style = (id) => {
@@ -59,26 +79,40 @@ export function createZoneMap(el, { onSelect, onMove }) {
     return { color: on ? '#F0603F' : '#fff', weight: on ? 3 : 1.2, fillColor: b.color, fillOpacity: 0.68 };
   };
 
+  // Urutan percobaan: nama di bawah titik, nama di atas titik, lalu harga saja. Titiknya sendiri selalu tampil.
   function drawLabels() {
     labels.clearLayers();
     if (editing) return;
-    const named = map.getZoom() >= 15, taken = [];
-    const order = [...zones].sort((a, b) => rank(b) - rank(a));
-    for (const z of order) {
-      const p = map.latLngToContainerPoint([z.lat, z.lng]);
-      const w = named ? 118 : 38, h = named ? 38 : 22;
-      if (z.id !== selected && taken.some((t) => Math.abs(t.x - p.x) < w && Math.abs(t.y - p.y) < h)) continue;
-      taken.push(p);
+    const zoom = map.getZoom(), size = map.getSize(), taken = [];
+    const free = (r) => !taken.some((t) => r[0] < t[2] && r[2] > t[0] && r[1] < t[3] && r[3] > t[1]);
+    const spots = zones.flatMap(placesOf).sort((p, q) => rank(q) - rank(p));
+    for (const s of spots) {
+      const z = s.zone, { x, y } = map.latLngToContainerPoint([s.lat, s.lng]);
+      if (x < -60 || y < -60 || x > size.x + 60 || y > size.y + 60) continue;
+      const start = z.id === origin, long = s.label.length * 6.6;
+      const w = Math.min(112, long) / 2 + 3, h = Math.ceil(long / 104) * 14 + (s.main ? 22 : 0) + 2;
+      const price = s.main ? (start ? 'Jemput' : short(baseFare(origin, z.id, rules))) : '';
+      const tries = [];
+      if (zoom >= (s.main ? 13 : 14)) tries.push(['bawah', [x - w, y + 5, x + w, y + 5 + h]], ['atas', [x - w, y - 5 - h, x + w, y - 5]]);
+      if (s.main) tries.push(['harga', [x - 19, y - 11, x + 19, y + 11]]);
+      const spot = z.id === selected && s.main ? tries[0] : tries.find((t) => free(t[1]));
+      if (!spot) continue;
+      taken.push(spot[1]);
       const box = document.createElement('div');
-      box.className = 'fare' + (z.id === origin ? ' is-origin' : '');
-      const price = document.createElement('b');
-      price.textContent = z.id === origin ? (named ? 'Jemput' : '●') : short(baseFare(origin, z.id, rules));
-      box.append(price);
-      if (named) { const n = document.createElement('span'); n.textContent = z.name; box.append(n); }
-      L.marker([z.lat, z.lng], { interactive: false, keyboard: false, icon: L.divIcon({ className: 'fare-wrap', html: box, iconSize: [0, 0] }) }).addTo(labels);
+      box.className = `fare is-${spot[0]}` + (start ? ' is-origin' : '');
+      if (price) { const b = document.createElement('b'); b.textContent = spot[0] === 'harga' && start ? '●' : price; box.append(b); }
+      if (spot[0] !== 'harga') { const n = document.createElement('span'); n.textContent = s.label; box.append(n); }
+      L.marker([s.lat, s.lng], { interactive: false, keyboard: false, icon: L.divIcon({ className: 'fare-wrap', html: box, iconSize: [0, 0] }) }).addTo(labels);
     }
   }
-  const rank = (z) => (z.id === selected ? 3 : z.id === origin ? 2 : z.ok ? 1 : 0);
+  function drawDots() {
+    dots.clearLayers();
+    for (const s of zones.flatMap(placesOf)) {
+      L.circleMarker([s.lat, s.lng], { pane: 'dots', radius: s.main ? 5 : 4, weight: 2, color: '#fff', fillColor: s.zone.ok ? '#0B343B' : '#F0603F', fillOpacity: 1 })
+        .on('click', () => !editing && onSelect(s.zone.id)).addTo(dots);
+    }
+  }
+  const rank = ({ zone: z, main }) => (z.id === selected ? 6 : z.id === origin ? 5 : z.ok ? 2 : 1) - (main ? 0 : 3);
 
   function rebuild() {
     cells = buildCells(zones);
@@ -89,6 +123,7 @@ export function createZoneMap(el, { onSelect, onMove }) {
       poly.on('click', () => !editing && onSelect(z.id));
       poly.addTo(shapes); polys.set(z.id, poly);
     });
+    drawDots();
     drawLabels();
   }
   function restyle() {
@@ -108,6 +143,7 @@ export function createZoneMap(el, { onSelect, onMove }) {
       const z = zones.find((q) => q.id === id);
       if (z && fly) map.setView([z.lat, z.lng], Math.max(map.getZoom(), 14));
     },
+    focus(lat, lng) { map.setView([lat, lng], Math.max(map.getZoom(), 16)); },
     zoneAt(lat, lng) {
       const i = cells.findIndex((mp) => mp.some((p) => inRing(lng, lat, p[0]) && !p.slice(1).some((h) => inRing(lng, lat, h))));
       return i < 0 ? null : zones[i];

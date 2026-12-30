@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parsePlace, routeUrl, isShortLink } from '../js/gmaps.js';
-import { ZONES, CITY } from '../data/zones.js';
+import { ZONES, CITY, placesOf } from '../data/zones.js';
+import { TARIFFS } from '../data/tariffs.js';
 import { LAND } from '../data/land.js';
 
 const P = { lat: -3.5428, lng: 118.9647 };
@@ -26,4 +27,11 @@ test('patokan batas kota: di dalam atau di luar sesuai arahan', () => {
     assert.ok(!inside(a, b, CITY), `${z.id} di dalam kota`);
     assert.ok(inside(a, b, LAND), `${z.id} di laut`);
   }
+});
+
+test('setiap tujuan di tabel tarif punya titik di peta', () => {
+  const ids = new Set(ZONES.map((z) => z.id));
+  for (const t of TARIFFS) for (const id of [...t.fromIds, ...t.toIds]) assert.ok(ids.has(id), id);
+  const names = ZONES.flatMap(placesOf).map((p) => p.name);
+  for (const n of ['Bukku', 'Galung Lombok', 'Pasar Baru', 'UPTD BLK Majene', 'BMKG Majene', 'Mutiara Adzalina Residence']) assert.ok(names.includes(n), n);
 });

@@ -1,6 +1,6 @@
 // Titik tengah tiap zona antar.
 // ok = sudah dicocokkan dengan sumber peta; false = perkiraan, perlu digeser oleh admin.
-// more = titik tambahan untuk zona yang mencakup beberapa tempat.
+// more = titik tambahan [lat, lng, nama] untuk zona yang mencakup beberapa tempat; nama boleh kosong.
 const z = (id, name, lat, lng, ok = false, more = []) => ({ id, name, lat, lng, ok, more });
 
 // Batas kota, [lng, lat]. Barat: Indomaret Gatot Subroto di samping Kantor Bupati.
@@ -28,9 +28,9 @@ export const ZONES = [
   z('yoshie-lutang', 'Perumahan Yoshie Lutang', -3.5275, 118.9965),
   z('tc-lutang', 'Perbatasan TC Lutang', -3.5315, 119.0035),
   z('salabulo', 'Salabulo', -3.5355, 118.9975),
-  z('barane', 'Barane', -3.5394, 118.9997, true, [[-3.5463, 118.9965]]),
+  z('barane', 'Barane', -3.5394, 118.9997, true, [[-3.5463, 118.9965, 'Pantai Barane']]),
   z('tanampali', 'BTN Griya Tanampali Lembang Indah', -3.5496, 118.9880, true),
-  z('leppe', 'Kompleks BTN Leppe / BMKG Majene', -3.5511, 118.9809, true, [[-3.5525, 118.9818]]),
+  z('leppe', 'Kompleks BTN Leppe / BMKG Majene', -3.5511, 118.9809, true, [[-3.5525, 118.9818], [-3.5507, 118.9805, 'BMKG Majene']]),
   z('al-ikhlas', 'Perumahan Al-Ikhlas Residence', -3.5534, 118.9879, true, [[-3.5519, 118.9857]]),
   z('lembang-permai', 'Perumahan BTN Lembang Permai', -3.5517, 118.9875, true),
   z('pangale', 'Pangale', -3.5582, 118.9932, true, [[-3.5567, 118.9882]]),
@@ -38,18 +38,18 @@ export const ZONES = [
   z('dato', 'Pantai Dato (Cafe Bunda)', -3.5610, 118.9888, true),
   z('villa-andata', 'Andata Pool n Cafe (Villa Andata)', -3.5623, 118.9930, true),
   z('parang2', 'Kampus Baru Unsulbar (Parang-Parang)', -3.5299, 118.9845, true),
-  z('katiting', 'Katiting / Kekkes', -3.5164, 119.0113, true, [[-3.5116, 119.0158]]),
+  z('katiting', 'Katiting / Kekkes', -3.5164, 119.0113, true, [[-3.5117, 119.0158, 'Kekkes']]),
   z('tinambung', 'Tinambung', -3.5039, 119.0213, true),
-  z('renggeang', 'Renggeang / Galung Lombok', -3.4799, 118.9924, true, [[-3.4880, 118.9890]]),
+  z('renggeang', 'Renggeang / Galung Lombok', -3.4799, 118.9924, true, [[-3.4880, 118.9890], [-3.5005, 118.9965, 'Galung Lombok']]),
   z('tandung', 'Tandung', -3.5105, 119.0031, true, [[-3.5181, 119.0023]]),
   z('tandassura', 'Tandasura', -3.4706, 118.9772, true),
   z('layonga', 'SPBU Tinambung (Layonga)', -3.5020, 119.0335, true),
   z('tamanggalle', 'Tammangalle', -3.5012, 119.0589, true, [[-3.5020, 119.0520]]),
   z('pambusuang', 'Pambusuang', -3.5029, 119.0821, true, [[-3.5029, 119.0777]]),
-  z('manjopai', 'Manjopai / Karama', -3.5121, 119.0414, true),
+  z('manjopai', 'Manjopai / Karama', -3.5120, 119.0436, true, [[-3.5112, 119.0416, 'Karama']]),
   z('stain', 'STAIN Majene', -3.5550, 118.9411, true),
-  z('lekopadis', 'Lekopadis / Pasar Baru', -3.5014, 119.0149, true),
-  z('palece', 'Palecce / Limboro', -3.4790, 119.0062, true),
+  z('lekopadis', 'Lekopadis / Pasar Baru', -3.5014, 119.0149, true, [[-3.4979, 119.0149, 'Pasar Baru']]),
+  z('palece', 'Palecce / Limboro', -3.4780, 119.0053, true, [[-3.4801, 119.0073, 'Limboro']]),
   z('petoosang', 'Petoosang', -3.4154, 119.0023, true),
   z('masannang', 'Griya Cahaya Masannang', -3.5343, 118.9787, true),
   z('simullu', 'Simullu', -3.5183, 118.9608, true),
@@ -58,10 +58,10 @@ export const ZONES = [
   z('raja-bunga', 'Wisata Puncak Raja Bunga', -3.5048, 118.9574, true),
   z('tande', 'Kantor Kelurahan Tande', -3.5091, 118.9756, true),
   z('pua-awang', 'Puawang', -3.4848, 118.9598, true),
-  z('copala', 'Copala / Bukku', -3.5318, 118.9640, true),
+  z('copala', 'Copala / Bukku', -3.5318, 118.9640, true, [[-3.5353, 118.9608, 'Bukku']]),
   z('salabose', 'Puncak Salabose Majene', -3.5388, 118.9632, true, [[-3.5375, 118.9604]]),
   z('paccana', 'Paccana', -3.5428, 118.9647, true),
-  z('camba', 'Camba / Deteng-Deteng / UPTD BLK Majene', -3.5489, 118.9508, true, [[-3.5464, 118.9484], [-3.5522, 118.9445], [-3.5540, 118.9448]]),
+  z('camba', 'Camba / Deteng-Deteng / UPTD BLK Majene', -3.5489, 118.9508, true, [[-3.5464, 118.9484], [-3.5522, 118.9445, 'UPTD BLK Majene'], [-3.5540, 118.9448, 'Deteng-Deteng / Dinas Kebudayaan dan Pariwisata']]),
   z('camba-utara', 'Camba Utara', -3.5435, 118.9500),
   z('teppo', 'Teppo', -3.5410, 118.9441, true, [[-3.5377, 118.9449], [-3.5362, 118.9418]]),
   z('pamboborang', 'Pamboborang', -3.5310, 118.9425, true),
@@ -78,9 +78,15 @@ export const ZONES = [
   z('lpmp', 'LPMP Sulawesi Barat / Grand Pesona Rangas', -3.5605, 118.9331, true),
   z('soreang', 'Soreang', -3.5480, 118.9290, true),
   z('luaor', 'Luaor', -3.5347, 118.9142, true),
-  z('pamboang', 'Bababulo / Pamboang', -3.5101, 118.9025, true),
+  z('pamboang', 'Bababulo / Pamboang', -3.5101, 118.9025, true, [[-3.4917, 118.8970, 'Pamboang']]),
   z('simbang', 'Simbang', -3.4934, 118.9246, true, [[-3.4912, 118.9306]]),
   z('lembang-talolo', 'Lembang Talolo', -3.5285, 118.9785),
   z('gpl', 'Griya Pesona Lembang', -3.5430, 118.9902, true),
   z('adzalina', 'Mutiara Adzalina Residence', -3.5388, 118.9836, true, [[-3.5361, 118.9831]]),
+];
+
+/** Semua lokasi bernama di satu zona: titik utama lalu tempat lain di dalamnya. */
+export const placesOf = (z) => [
+  { zone: z, name: z.name, label: z.more.some((m) => m[2]) ? z.name.split(' / ')[0] : z.name, lat: z.lat, lng: z.lng, main: true },
+  ...z.more.filter((m) => m[2]).map(([lat, lng, name]) => ({ zone: z, name, label: name, lat, lng, main: false })),
 ];
